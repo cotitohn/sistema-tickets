@@ -1,6 +1,6 @@
 # Sistema de tickets IT — documentación para técnicos y para armar la presentación
 
-Este documento describe el sistema tal como está al cierre de la fase 8 (aprobación opcional de un ticket). Sirve para dos lectores:
+Este documento describe el sistema tal como está al cierre de la fase 9 (imágenes en el servidor, visor a pantalla completa y el rastro del encabezado según la pantalla). Sirve para dos lectores:
 
 1. Los técnicos que van a operar el soporte.
 2. Un agente que va a convertir este texto en una presentación visual. La sección siguiente es el encargo para ese agente. El resto es la fuente. Si un dato no está aquí, no está en el producto: no lo inventes.
@@ -32,13 +32,13 @@ Propuesta de 16 diapositivas. Cada una indica qué hecho usar, no el texto final
 | 6 | La vida de un ticket | `abierto` puede ir a trabajo o pedir aprobación. `pendiente_aprobacion` solo lo suelta quien fue elegido, y queda `aprobado`. Después el técnico lo pasa a `en_progreso`. `cerrado` no vuelve. |
 | 7 | El panel | Seis conteos reales: abiertos, por aprobar, aprobados, en progreso, esperando cliente y cerrados. Cola de los 5 más recientes. “Mis tareas” son los asignados a ese técnico, hasta 4. |
 | 8 | Prioridad y búsqueda | Prioridades `baja`, `media`, `alta`, `urgente`. La búsqueda mira solo el título. |
-| 9 | Comentarios y asignación | Se puede comentar aunque esté cerrado. Asignar solo a un técnico activo, o quitar la asignación. |
+| 9 | Comentarios, imágenes y asignación | Se puede comentar aunque esté cerrado. Una imagen del ticket o del comentario se abre en grande, con acercar y alejar. Asignar solo a un técnico activo, o quitar la asignación. |
 | 10 | Seguridad en una frase | Contraseña con Argon2, sesión en cookie HttpOnly de 60 minutos, CSRF en cada cambio, bloqueo tras intentos fallidos. El navegador no guarda el token en `localStorage`. |
 | 11 | Qué queda anotado | Cada alta, cada cambio de estado, cada solicitud de aprobación, cada aprobación y cada cambio real de asignación deja un evento. Todavía no se consulta desde la pantalla. |
 | 12 | El celular | El menú ocupa la pantalla. La cola se ve en tarjetas. En escritorio sigue la tabla. |
 | 13 | Cómo se publica | Un servidor con Docker. Hacia internet solo se abren 80 y 443. El dominio va en `SITE_ADDRESS`. `COOKIE_SECURE=true` cuando hay HTTPS. La base queda en `127.0.0.1:5432` de ese servidor. |
 | 14 | Cada noche hay una copia | `pg_dump` a las 02:15, 14 días, y una carpeta fuera de ese disco. Restaurar exige `RESTORE_CONFIRM=si` y detiene el sitio un momento. |
-| 15 | Qué se probó | Fase 6: 46 de backend y 4 de frontend, en verde, y esa suite no se relanzó en la fase 7. Fase 8: 50 de backend (esas 46 más 4 de aprobación), relanzadas en verde. |
+| 15 | Qué se probó | Fase 6: 46 de backend y 4 de frontend, en verde, y esa suite no se relanzó en la fase 7. Fase 8: 50 de backend (esas 46 más 4 de aprobación), relanzadas en verde. Fase 9: 56 de backend, relanzadas en verde. Las 4 de frontend no se volvieron a lanzar. |
 | 16 | Qué no hace todavía | Sin historial en pantalla, sin borrar tickets, sin editar el texto original de un ticket. Las imágenes son JPEG, PNG o WebP y viven en un volumen del servidor; la copia de la base no las incluye. El correo solo avisa una solicitud de aprobación, y solo si SMTP está configurado. |
 
 ## 1. Para qué existe
@@ -83,10 +83,11 @@ Volúmenes:
 | `frontend_dist` | Build de React que Caddy sirve en `/srv` |
 | `caddy_data` | Certificados |
 | `caddy_config` | Configuración interna de Caddy |
+| `adjuntos` | Imágenes de tickets y comentarios. Solo lo monta el backend, en `/data/adjuntos`. Caddy no lo ve |
 
 El contenedor `frontend` no se queda encendido: instala, compila y copia `dist` al volumen. Luego termina. Caddy espera a que ese trabajo acabe y a que el backend responda en `/api/health`.
 
-Usuarios de sistema dentro de los contenedores: el backend corre como `appuser` (uid 10001, no root). PostgreSQL y Caddy usan el usuario de sus imágenes oficiales. El contenedor del frontend es root solo mientras compila y luego se apaga.
+Usuarios de sistema dentro de los contenedores: el backend arranca como root el tiempo justo para crear `/data/adjuntos` y dejarla de `appuser` (uid 10001); el proceso que atiende sigue como `appuser`. PostgreSQL y Caddy usan el usuario de sus imágenes oficiales. El contenedor del frontend es root solo mientras compila y luego se apaga.
 
 Arranque del backend: `alembic upgrade head` y después Gunicorn con 2 workers Uvicorn, escuchando en `0.0.0.0:8000` dentro de la red de Docker. Si el proceso que arranca es `pytest`, `ruff` o `black`, no migra: así las pruebas no alteran el arranque.
 
@@ -98,6 +99,7 @@ No se cambian sin una decisión explícita.
 |---|---|
 | Python | 3.12.12 (imagen `python:3.12.12-slim-bookworm`) |
 | FastAPI | 0.165.0 |
+| python-multipart | 0.0.34. Solo para recibir el formulario de una imagen |
 | Pydantic | 2.14.4 |
 | pydantic-settings | 2.16.3 |
 | SQLAlchemy | 2.1.9, estilo 2.0 (`select()`) |
@@ -135,6 +137,7 @@ Solo existen dos roles: `tecnico` y `cliente`.
 | Abrir un ticket por id | Si él lo creó o si es quien aprueba; si no, 404 | Cualquiera que exista; si no existe, 404 |
 | Ver el estado | El de esos tickets | El de todos |
 | Comentar | En los que puede abrir, también si están cerrados | En todos, también cerrados |
+| Ver, subir y descargar imágenes | En los tickets que puede abrir, también cerrados | En todos |
 | Pedir aprobación | No (403) | Sí, si el ticket está abierto |
 | Aprobar | Solo si el técnico lo eligió a él y el ticket está pendiente | Igual: solo si es la persona elegida |
 | Cambiar estado o cerrar | No (403) | Sí, si la transición es válida |
@@ -199,6 +202,7 @@ El bloqueo vive en la tabla `login_attempts`, no en Redis. Cinco fallos del mism
 6. En el detalle ve datos, descripción y comentarios. No ve los formularios de estado, de asignación ni de pedir aprobación.
 7. Si el técnico lo eligió para aprobar, en ese ticket ve el título y la descripción de la solicitud y el botón “Aprobar ticket”. No puede cambiar el estado de trabajo.
 8. Puede publicar un comentario de hasta 4000 caracteres, también con el ticket cerrado, en cualquier ticket que pueda abrir.
+9. Puede adjuntar JPEG, PNG o WebP al crear el ticket, en el detalle y en un comentario. Al pulsar la miniatura se abre a pantalla completa, con acercar y alejar.
 
 ### 5.4 Un técnico
 
@@ -211,6 +215,7 @@ El bloqueo vive en la tabla `login_attempts`, no en Redis. Cinco fallos del mism
 7. Con el ticket en `abierto` ve “Pedir aprobación”: un campo de texto, un título y una descripción. El título y la descripción ya vienen escritos (“El ticket #N necesita aprobación…”). Al escribir un nombre o un correo, la lista se reduce a los usuarios activos que coinciden y cada opción muestra `Nombre · correo`. Hay que elegir una fila; el texto suelto no cuenta como persona.
 8. Comenta en cualquier ticket.
 9. En Usuarios crea cuentas (cliente o técnico) y puede cambiar nombre, rol y activo. El botón de desactivar queda inutilizado si esa persona es el único técnico activo, porque la API también lo rechazaría. Quien esté activo, sea cliente o técnico, puede aparecer en el campo de quien aprueba. Un usuario inactivo no aparece y la API lo rechaza.
+10. Adjunta imágenes en cualquier ticket y en sus comentarios, y las abre en grande igual que un cliente.
 
 ### 5.5 Estados
 
@@ -262,21 +267,24 @@ El evento `asignacion` solo se escribe si el valor cambia. La primera asignació
 | `/usuarios` | Técnico | Alta y activación. |
 | Cualquier otra | — | Vuelve a `/`. |
 
+Encima del título “Panel de soporte”, el rastro dice “Soporte / ” y el nombre de la pantalla actual. En el panel es “Panel principal”. En el listado es “Todos los tickets”, o “Mis tickets” si quien entra es cliente. También cambia a “Mis asignados”, “Sin asignar”, “Usuarios”, “Nuevo ticket” y “Detalle del ticket”.
+
 El listado de la interfaz pide 8 tickets por página (`limit` 8, `offset` de la página). Filtros en la URL: `q`, `estado`, `prioridad`, `page`. En el celular, por debajo del ancho `md`, la tabla ancha se sustituye por tarjetas. El menú lateral, abierto en el celular, ocupa el ancho y esconde el resto hasta que se cierra.
 
 Los desplegables (prioridad, estado, técnico, rol) no usan el menú gris del sistema operativo: son una lista de vidrio dibujada encima del resto, para que la tarjeta de comentarios no la tape. El de quien aprueba es la misma lista, con un campo de texto encima que la filtra mientras se escribe.
 
 ## 6. Modelo de datos
 
-Cinco tablas. Tres tipos enumerados de PostgreSQL: `rol_usuario`, `estado_ticket`, `prioridad_ticket`.
+Seis tablas. Tres tipos enumerados de PostgreSQL: `rol_usuario`, `estado_ticket`, `prioridad_ticket`.
 
-No se crea el esquema con `create_all` fuera de pruebas. Hay tres migraciones Alembic, las tres con `upgrade` y `downgrade`:
+No se crea el esquema con `create_all` fuera de pruebas. Hay cuatro migraciones Alembic, las cuatro con `upgrade` y `downgrade`:
 
 | Revisión | Qué hace |
 |---|---|
 | `611de12d152e` | Usuarios, tickets, comentarios, eventos y los tres enums |
 | `c4e8a1b92d07` | `login_attempts` |
 | `b7c1e0a94f22` | Estados `pendiente_aprobacion` y `aprobado`, y las columnas de la solicitud |
+| `e3a9c4d17b58` | `ticket_attachments` |
 
 ### 6.1 `users`
 
@@ -291,7 +299,7 @@ No se crea el esquema con `create_all` fuera de pruebas. Hay tres migraciones Al
 | `debe_cambiar_password` | boolean, default true | Falso solo en el técnico de consola, y tras un cambio exitoso |
 | `created_at` | timestamptz, default now() | |
 
-Las claves foráneas que apuntan a `users` usan `ON DELETE RESTRICT`: no se puede borrar una persona que haya creado, recibido, comentado o registrado un evento.
+Las claves foráneas que apuntan a `users` usan `ON DELETE RESTRICT`: no se puede borrar una persona que haya creado, recibido, comentado, registrado un evento o subido una imagen.
 
 ### 6.2 `tickets`
 
@@ -349,6 +357,22 @@ No hay endpoint de lectura. Existe para una fase futura, no para la presentació
 | `failed_count` | entero, default 0 | |
 | `window_started_at` | timestamptz | Inicio de la ventana de 15 minutos |
 | `locked_until` | timestamptz, nulo | Fin del bloqueo |
+
+### 6.6 `ticket_attachments`
+
+| Columna | Tipo | Regla |
+|---|---|---|
+| `id` | entero identity, PK | |
+| `ticket_id` | FK `tickets.id`, `ON DELETE RESTRICT` | Índice |
+| `comment_id` | FK `ticket_comments.id`, `ON DELETE RESTRICT`, nulo | Índice. Nulo si la imagen es del ticket y no de un comentario |
+| `autor_id` | FK `users.id`, `ON DELETE RESTRICT` | Quién la subió |
+| `nombre_original` | varchar(200) | El nombre que traía el archivo, ya saneado. No se usa como ruta |
+| `almacenado` | varchar(64), único | Nombre generado en disco. No sale en el JSON |
+| `tipo_mime` | varchar(40) | Decidido por la firma del archivo |
+| `tamano_bytes` | entero | |
+| `created_at` | timestamptz | |
+
+No hay endpoint para borrar una imagen. Subir una no escribe un evento.
 
 ## 7. La API
 
@@ -727,6 +751,8 @@ Quien puede ver el ticket puede listar, subir y descargar sus imágenes. Un tick
 
 El archivo se guarda en el volumen `adjuntos`, montado en el backend en `/data/adjuntos`. Caddy no lo sirve. El nombre en disco es un identificador generado, no el nombre original. Se aceptan JPEG, PNG y WebP mirando los primeros bytes, no la extensión. Cada archivo pesa como máximo 5 MB. Un ticket admite 5 imágenes propias y cada comentario 3. Pasarse del cupo es 409. Un archivo que no es imagen es 422. Uno más grande es 413. Hace falta la librería `python-multipart` solo para leer ese formulario. `pg_dump` no copia estas imágenes: al restaurar la base hay que conservar el volumen.
 
+En la pantalla, la miniatura aparece en el ticket o debajo del comentario. Al pulsarla se abre encima de la página, casi a pantalla completa. Acercar y Alejar cambian el tamaño de 100 % a 300 %, de 25 % en 25 %. El porcentaje vuelve a 100 %. Se cierra con Cerrar, con Escape o pulsando la zona oscura. Con la imagen ampliada se puede desplazar para leer, por ejemplo, un número de factura.
+
 ## 8. Seguridad, resumida para operar
 
 - Argon2id. La contraseña no se registra en logs ni vuelve en JSON. La de SMTP tampoco se registra.
@@ -787,6 +813,8 @@ Variables que el proceso lee. Las de SMTP pueden quedar vacías: el sitio arranc
 | `BACKUP_RETENTION_DAYS`, `BACKUP_OFFSITE_DIR` | Solo las leen los scripts de copia, desde el entorno o desde `.env` |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM`, `SMTP_TLS` | Correo de una solicitud de aprobación. Sin host o sin remitente, la solicitud se guarda y el correo no sale |
 | `PUBLIC_BASE_URL` | Dirección pública, sin barra final. Se añade al cuerpo del correo |
+| `ATTACHMENTS_DIR` | Carpeta de las imágenes dentro del contenedor. Por defecto `/data/adjuntos` |
+| `ATTACHMENT_MAX_BYTES` | Tope de cada archivo. Por defecto 5242880 (5 MB) |
 
 `.env` no se commitea.
 
@@ -846,13 +874,14 @@ El `pytest` de esa primera línea, contra el `.env` de desarrollo, deja en skip 
 - `test_health_database_unavailable`: 503 si la base falla.
 - `test_docs_hidden_outside_development`: `/docs` no está cuando el entorno no es development.
 
-`backend/tests/test_models.py` (6, miran el esquema en memoria):
+`backend/tests/test_models.py` (7, miran el esquema en memoria):
 
 - Existen las tablas del dominio.
 - Columnas y restricciones de `users`, incluido el correo en minúsculas.
 - Los tres enums y sus valores.
 - Índices y claves de `tickets`.
 - Comentarios, eventos e índices por `ticket_id`.
+- Columnas, índices y claves `RESTRICT` de `ticket_attachments`.
 - Las relaciones de SQLAlchemy resuelven.
 
 `backend/tests/test_migration.py` (3):
@@ -911,6 +940,14 @@ El `pytest` de esa primera línea, contra el `.env` de desarrollo, deja en skip 
 - Sin SMTP la solicitud queda en `pendiente_aprobacion` y `correo_enviado` es falso.
 - Un ticket que no está abierto no admite otra solicitud (409).
 
+`backend/tests/test_attachments.py` (5, exigen `tickets_test`):
+
+- Un cliente sube, lista y descarga la imagen de su ticket. El nombre en disco no es el original. Sigue pudiendo subirla con el ticket cerrado.
+- Un cliente no lista, no sube y no descarga la imagen de otro (404). Un técnico sí la descarga.
+- La imagen de un comentario guarda `comment_id`. Un comentario de otro ticket es 404.
+- Un archivo que no es imagen es 422. Uno que supera el tope es 413. Pasarse del cupo es 409.
+- Sin sesión, 401. Sin CSRF, 403.
+
 ### 11.2 Frontend
 
 `frontend/src/features/forms.test.ts` (3):
@@ -958,7 +995,7 @@ sistema-tickets/
 ├── DOCUMENTACION.md        # este archivo
 ├── AGENTS.md               # reglas de construcción
 ├── backend/app/
-│   ├── api/v1/             # auth, users, tickets, comments
+│   ├── api/v1/             # auth, users, tickets, comments, attachments
 │   ├── services/           # reglas
 │   ├── repositories/       # SQL
 │   ├── models/             # tablas

@@ -1,6 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
-import { Link, NavLink, Outlet, useNavigate } from "react-router";
+import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router";
 
 import { logout } from "../api/auth";
 import { texts } from "../content/texts";
@@ -11,12 +11,35 @@ import { BrandMark } from "./BrandMark";
 import { Button } from "./Button";
 import { HealthStatus } from "./HealthStatus";
 
+function sectionName(pathname: string, rol: "tecnico" | "cliente"): string {
+  if (pathname === "/tickets/nuevo") {
+    return texts.create.title;
+  }
+  if (/^\/tickets\/\d+$/.test(pathname)) {
+    return texts.tickets.detail;
+  }
+  if (pathname === "/tickets") {
+    return rol === "tecnico" ? texts.nav.tickets : texts.nav.mine;
+  }
+  if (pathname === "/asignados") {
+    return texts.nav.assigned;
+  }
+  if (pathname === "/sin-asignar") {
+    return texts.nav.unassigned;
+  }
+  if (pathname === "/usuarios") {
+    return texts.nav.users;
+  }
+  return texts.nav.home;
+}
+
 export function AppShell() {
   const session = useSession();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState("");
+  const { pathname } = useLocation();
   const user = session.data;
   if (!user) {
     return null;
@@ -124,7 +147,7 @@ export function AppShell() {
             </Button>
             <div className="min-w-0 flex-1">
               <p className="text-xs uppercase tracking-[0.16em] text-cyan-100/70">
-                {texts.shell.path}
+                {texts.brand.area} / {sectionName(pathname, user.rol)}
               </p>
               <h1 className="truncate text-2xl font-semibold">
                 {texts.dashboard.title}

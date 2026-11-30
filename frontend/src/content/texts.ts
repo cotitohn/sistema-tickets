@@ -35,7 +35,6 @@ export const texts = {
     closeMenu: "Cerrar menú",
   },
   shell: {
-    path: "Soporte / Panel principal",
     search: "Buscar tickets",
     searchAction: "Buscar",
     newTicket: "Nuevo ticket",
