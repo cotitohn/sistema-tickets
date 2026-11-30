@@ -15,7 +15,7 @@ test("muestra el título y el estado del servidor", async () => {
     ok: true,
     json: async () => ({ status: "ok" }),
   }));
-  vi.stubGlobal("fetch", fetchMock as typeof fetch);
+  vi.stubGlobal("fetch", fetchMock as unknown as typeof fetch);
 
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
