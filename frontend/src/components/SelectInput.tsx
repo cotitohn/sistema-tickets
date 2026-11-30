@@ -3,6 +3,7 @@ import {
   isValidElement,
   useEffect,
   useId,
+  useLayoutEffect,
   useRef,
   useState,
   type ChangeEvent,
@@ -10,8 +11,17 @@ import {
   type ReactNode,
   type SelectHTMLAttributes,
 } from "react";
+import { createPortal } from "react-dom";
 
 type OptionProps = { value?: string | number; children?: ReactNode };
+
+type MenuBox = {
+  left: number;
+  width: number;
+  maxHeight: number;
+  top?: number;
+  bottom?: number;
+};
 
 function optionLabel(children: ReactNode, fallback: string): string {
   if (typeof children === "string" || typeof children === "number") {
@@ -48,18 +58,66 @@ export function SelectInput({
     options.find((option) => option.value === current) ?? options[0];
   const [open, setOpen] = useState(false);
   const [highlight, setHighlight] = useState(0);
+  const [box, setBox] = useState<MenuBox | null>(null);
   const rootRef = useRef<HTMLDivElement>(null);
+  const menuRef = useRef<HTMLUListElement>(null);
   const listId = useId();
 
   useEffect(() => {
     function onPointer(event: MouseEvent) {
-      if (!rootRef.current?.contains(event.target as Node)) {
-        setOpen(false);
+      const target = event.target as Node;
+      if (
+        rootRef.current?.contains(target) ||
+        menuRef.current?.contains(target)
+      ) {
+        return;
       }
+      setOpen(false);
     }
     document.addEventListener("mousedown", onPointer);
     return () => document.removeEventListener("mousedown", onPointer);
   }, []);
+
+  useLayoutEffect(() => {
+    if (!open) {
+      return;
+    }
+    function place() {
+      const button = rootRef.current?.querySelector("button");
+      if (!button) {
+        return;
+      }
+      const rect = button.getBoundingClientRect();
+      const gap = 6;
+      const spaceBelow = window.innerHeight - rect.bottom - gap - 8;
+      const spaceAbove = rect.top - gap - 8;
+      const openUp = spaceBelow < 160 && spaceAbove > spaceBelow;
+      const maxHeight = Math.max(
+        96,
+        Math.min(256, openUp ? spaceAbove : spaceBelow),
+      );
+      setBox({
+        left: rect.left,
+        width: rect.width,
+        maxHeight,
+        top: openUp ? undefined : rect.bottom + gap,
+        bottom: openUp ? window.innerHeight - rect.top + gap : undefined,
+      });
+    }
+    place();
+    function onScroll(event: Event) {
+      if (menuRef.current?.contains(event.target as Node)) {
+        return;
+      }
+      place();
+    }
+    window.addEventListener("resize", place);
+    window.addEventListener("scroll", onScroll, true);
+    return () => {
+      window.removeEventListener("resize", place);
+      window.removeEventListener("scroll", onScroll, true);
+    };
+  }, [open]);
 
   function choose(next: string) {
     setOpen(false);
@@ -143,30 +201,47 @@ export function SelectInput({
           ▾
         </span>
       </button>
-      {open ? (
-        <ul id={listId} role="listbox" className="glass-menu">
-          {options.map((option, index) => {
-            const active = option.value === current;
-            return (
-              <li key={`${option.value}-${index}`} role="presentation">
-                <button
-                  type="button"
-                  role="option"
-                  id={`${listId}-${index}`}
-                  aria-selected={active}
-                  className={`glass-option ${
-                    index === highlight || active ? "glass-option-active" : ""
-                  }`}
-                  onMouseEnter={() => setHighlight(index)}
-                  onClick={() => choose(option.value)}
-                >
-                  {option.label}
-                </button>
-              </li>
-            );
-          })}
-        </ul>
-      ) : null}
+      {open && box
+        ? createPortal(
+            <ul
+              ref={menuRef}
+              id={listId}
+              role="listbox"
+              className="glass-menu"
+              style={{
+                top: box.top,
+                bottom: box.bottom,
+                left: box.left,
+                width: box.width,
+                maxHeight: box.maxHeight,
+              }}
+            >
+              {options.map((option, index) => {
+                const active = option.value === current;
+                return (
+                  <li key={`${option.value}-${index}`} role="presentation">
+                    <button
+                      type="button"
+                      role="option"
+                      id={`${listId}-${index}`}
+                      aria-selected={active}
+                      className={`glass-option ${
+                        index === highlight || active
+                          ? "glass-option-active"
+                          : ""
+                      }`}
+                      onMouseEnter={() => setHighlight(index)}
+                      onClick={() => choose(option.value)}
+                    >
+                      {option.label}
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>,
+            document.body,
+          )
+        : null}
     </div>
   );
 }

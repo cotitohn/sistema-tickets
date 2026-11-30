@@ -49,7 +49,7 @@ export function DashboardPage() {
   });
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex min-w-0 flex-col gap-4">
       <p className="px-1 text-cyan-50/80">
         {user?.rol === "tecnico"
           ? texts.dashboard.subtitle
@@ -68,8 +68,11 @@ export function DashboardPage() {
           );
         })}
       </section>
-      <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_320px]">
-        <section className="panel p-4 md:p-5" aria-busy={queue.isLoading}>
+      <div className="grid min-w-0 gap-4 xl:grid-cols-[minmax(0,1fr)_320px]">
+        <section
+          className="panel min-w-0 p-4 md:p-5"
+          aria-busy={queue.isLoading}
+        >
           <div className="mb-3 flex items-center justify-between gap-3">
             <h2 className="text-xl font-semibold">{texts.dashboard.queue}</h2>
             <Link
@@ -85,7 +88,7 @@ export function DashboardPage() {
             <TicketTable tickets={queue.data?.items ?? []} />
           )}
         </section>
-        <aside className="panel p-4 md:p-5">
+        <aside className="panel min-w-0 p-4 md:p-5">
           {user?.rol === "tecnico" ? (
             <>
               <h2 className="text-xl font-semibold">{texts.dashboard.tasks}</h2>
@@ -97,7 +100,7 @@ export function DashboardPage() {
                   <li key={ticket.id} className="rounded-3xl bg-white/10 p-3">
                     <Link
                       to={`/tickets/${ticket.id}`}
-                      className="font-medium hover:underline"
+                      className="block break-words font-medium hover:underline"
                     >
                       #{ticket.id} {ticket.titulo}
                     </Link>
