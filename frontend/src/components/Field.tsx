@@ -1,9 +1,10 @@
 import type {
   InputHTMLAttributes,
   ReactNode,
-  SelectHTMLAttributes,
   TextareaHTMLAttributes,
 } from "react";
+
+export { SelectInput } from "./SelectInput";
 
 function shell(error?: string) {
   return `field px-4 py-3 ${error ? "border-rose-300/70" : ""}`;
@@ -63,16 +64,3 @@ export function TextArea({
   );
 }
 
-export function SelectInput({
-  error,
-  ...props
-}: SelectHTMLAttributes<HTMLSelectElement> & { error?: string }) {
-  return (
-    <select
-      {...props}
-      className={shell(error)}
-      aria-invalid={error ? true : undefined}
-      aria-describedby={error ? `${props.id}-error` : undefined}
-    />
-  );
-}

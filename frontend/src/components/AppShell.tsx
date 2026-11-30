@@ -56,8 +56,15 @@ export function AppShell() {
       <Backdrop />
       <div className="mx-auto flex min-h-screen max-w-[1500px] gap-4 p-3 md:p-5">
         <aside
-          className={`panel w-72 shrink-0 flex-col p-4 ${open ? "flex" : "hidden"} md:flex`}
+          className={`panel shrink-0 flex-col p-4 ${
+            open ? "flex w-full md:w-72" : "hidden md:flex md:w-72"
+          }`}
         >
+          <div className="mb-3 flex justify-end md:hidden">
+            <Button variant="ghost" onClick={() => setOpen(false)}>
+              {texts.nav.closeMenu}
+            </Button>
+          </div>
           <BrandMark />
           <div className="mt-6 flex items-center gap-3 rounded-3xl bg-white/10 px-3 py-3">
             <span className="grid h-11 w-11 place-items-center rounded-full bg-sky-400/30 text-sm font-semibold">
@@ -103,7 +110,9 @@ export function AppShell() {
             {texts.nav.logout}
           </Button>
         </aside>
-        <div className="flex min-w-0 flex-1 flex-col gap-4">
+        <div
+          className={`${open ? "hidden md:flex" : "flex"} min-w-0 flex-1 flex-col gap-4`}
+        >
           <header className="panel flex flex-wrap items-center gap-3 px-4 py-3 md:px-5">
             <Button
               variant="ghost"
