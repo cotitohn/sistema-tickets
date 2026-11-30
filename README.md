@@ -1,6 +1,6 @@
 # Sistema de tickets IT
 
-Monolito modular para soporte interno. Hay estructura, modelos y autenticación con roles. Todavía no hay pantallas de tickets.
+Monolito modular para soporte interno. Hay estructura, modelos, autenticación con roles y la API de tickets. Todavía no hay pantallas de tickets ni comentarios.
 
 Las reglas del proyecto están en [AGENTS.md](AGENTS.md).
 
@@ -49,8 +49,16 @@ Esa cuenta no obliga a cambiar la contraseña. Las que cree un técnico desde `P
 
 Agrega `JWT_SECRET` al `.env` (está en `.env.example`) antes del próximo arranque. Sin esa variable el backend no inicia.
 
+## Tickets
+
+Con sesión y la contraseña ya cambiada:
+
+- `POST /api/v1/tickets` crea un ticket en estado `abierto`.
+- `GET /api/v1/tickets` y `GET /api/v1/tickets/{id}`: un cliente solo ve los suyos; un ticket ajeno responde 404.
+- `PATCH /api/v1/tickets/{id}` con `{"estado": "..."}` lo usa solo un técnico.
+
 ## Siguiente fase
 
-Tickets. No se avanza sin confirmación.
+Comentarios y asignación. No se avanza sin confirmación.
 
 La migración se aplica sola al arrancar el backend (`alembic upgrade head`). El `pytest` de arriba omite los permisos de autenticación si `DATABASE_URL` no apunta a una base llamada `tickets_test`.
