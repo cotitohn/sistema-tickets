@@ -106,6 +106,7 @@ Reglas obligatorias:
 - **tickets**: id, titulo, descripcion, estado (enum), prioridad (enum), categoria, creado_por (FK users), asignado_a (FK users, nullable), aprobador_id (FK users, nullable), aprobacion_titulo, aprobacion_descripcion, created_at, updated_at, closed_at
 - **ticket_comments**: id, ticket_id, autor_id, mensaje, created_at
 - **ticket_events** (historial): id, ticket_id, actor_id, tipo, detalle, created_at
+- **ticket_attachments**: id, ticket_id, comment_id (nulo si la imagen es del ticket), autor_id, nombre_original, almacenado (nombre generado), tipo_mime, tamano_bytes, created_at
 
 Estados: `abierto → en_progreso → esperando_cliente → cerrado`. El valor inicial es `abierto`. Desde `abierto` también se puede pedir aprobación: el técnico elige un usuario activo, un título y una descripción, y el ticket pasa a `pendiente_aprobacion`. En la pantalla escribe nombre o correo y la lista se filtra. El correo se intenta enviar a esa persona y a quien abrió el ticket, con la biblioteca estándar (`smtplib`); si `SMTP_HOST` o `SMTP_FROM` están vacíos, la solicitud se guarda igual y `correo_enviado` es falso. Quien debe aprobar ve el ticket aunque no lo haya creado, también después de aprobar. Solo esa persona lo pasa a `aprobado`. Desde `aprobado` el técnico sigue a `en_progreso` o `cerrado`. Mientras está `pendiente_aprobacion` no se puede empezar a trabajarlo. Las transiciones se validan en el `service`, no en el router. Solo técnicos cambian el estado de trabajo; la aprobación la confirma el usuario elegido.
 
@@ -153,7 +154,7 @@ Todo cambio de esquema se hace **con migración Alembic**. Nunca uses `Base.meta
 - Rate limiting en `/auth/login` y bloqueo temporal tras intentos fallidos.
 - Forzar cambio de contraseña en el primer inicio de sesión de cuentas creadas por un técnico.
 - Validar y limitar toda entrada (longitudes máximas en Pydantic). Usar solo consultas parametrizadas del ORM; **prohibido SQL concatenado**.
-- Si hay adjuntos: validar tipo y tamaño, guardar fuera del directorio público y con nombre generado.
+- Adjuntos: solo JPEG, PNG y WebP, máximo 5 MB, 5 por ticket y 3 por comentario. Se guardan en el volumen `adjuntos` (`/data/adjuntos`), fuera de la web, con nombre generado. La descarga pasa por la API con el mismo permiso que el ticket. El tipo se decide por la firma del archivo. Hace falta `python-multipart` para recibir el formulario. `pg_dump` no incluye esas imágenes.
 - Producción: sin modo debug, docs de la API (`/docs`) desactivadas o protegidas, CORS cerrado.
 - Mensajes de error de login genéricos (no revelar si el email existe).
 - Decisiones de esta fase: Argon2id (`argon2-cffi`) y JWT HS256 de 60 minutos en la cookie `access_token`. CSRF con cookie `csrf_token` y cabecera `X-CSRF-Token`. Cinco fallos por correo en 15 minutos bloquean 15 minutos; por IP el tope es 30 para no cerrar la oficina detrás de una sola salida. Contraseña de alta: mínimo 12 caracteres. El técnico creado por CLI no está obligado a cambiarla; las cuentas creadas por un técnico sí.
@@ -161,6 +162,7 @@ Todo cambio de esquema se hace **con migración Alembic**. Nunca uses `Base.meta
 ## 10. Docker y despliegue
 
 - Servicios: `caddy`, `backend`, `frontend` (build), `db`. Hacia internet solo `caddy` expone 80/443. `db` publica `127.0.0.1:5432` para TablePlus en el propio servidor. No abrir 5432 en el firewall; desde otro equipo se usa un túnel SSH hacia ese localhost.
+- Volumen `adjuntos` montado solo en `backend`, en `/data/adjuntos`. Caddy no lo ve. El proceso arranca como root el tiempo justo para crear esa carpeta y sigue como `appuser`.
 - `db` con volumen nombrado (`pgdata`) y healthcheck; `backend` con `depends_on` por healthcheck.
 - Migraciones: `alembic upgrade head` antes de arrancar el backend (comando de entrada o paso explícito, no a mano).
 - Secretos solo en `.env` (fuera de git); mantén `.env.example` actualizado.
@@ -183,7 +185,7 @@ Usa una base de datos de test aislada, nunca la de desarrollo ni producción.
 
 ## 12. Cómo debes trabajar conmigo
 
-1. **Una fase a la vez.** Orden cumplido: (1) estructura + Docker + BD, (2) modelos + migraciones, (3) auth y roles, (4) tickets, (5) comentarios y asignación, (6) frontend, (7) despliegue y backups, (8) aprobación opcional. No empieces trabajo nuevo sin que yo lo confirme.
+1. **Una fase a la vez.** Orden cumplido: (1) estructura + Docker + BD, (2) modelos + migraciones, (3) auth y roles, (4) tickets, (5) comentarios y asignación, (6) frontend, (7) despliegue y backups, (8) aprobación opcional, (9) imágenes de tickets y comentarios en un volumen local. No empieces trabajo nuevo sin que yo lo confirme.
 2. Antes de un cambio grande, explica brevemente el plan y los archivos que tocarás.
 3. No cambies archivos que no tengan relación con la tarea. No refactorices "de paso".
 4. No añadas dependencias nuevas sin justificarlas y sin mi aprobación.

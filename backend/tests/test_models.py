@@ -8,6 +8,7 @@ from app.models import (
     PrioridadTicket,
     Rol,
     Ticket,
+    TicketAttachment,
     TicketComment,
     TicketEvent,
     User,
@@ -20,6 +21,7 @@ def test_tablas_del_dominio() -> None:
         "tickets",
         "ticket_comments",
         "ticket_events",
+        "ticket_attachments",
         "login_attempts",
     }
     attempts = Base.metadata.tables["login_attempts"]
@@ -145,6 +147,27 @@ def test_comentarios_y_eventos() -> None:
     assert event_actor.column.table.name == "users"
 
 
+def test_adjuntos() -> None:
+    attachments = TicketAttachment.__table__
+
+    assert attachments.c.nombre_original.type.length == 200
+    assert attachments.c.almacenado.type.length == 64
+    assert attachments.c.almacenado.nullable is False
+    assert attachments.c.comment_id.nullable is True
+    assert attachments.c.tamano_bytes.nullable is False
+    assert {index.name for index in attachments.indexes} == {
+        "ix_ticket_attachments_ticket_id",
+        "ix_ticket_attachments_comment_id",
+    }
+    ticket = next(iter(attachments.c.ticket_id.foreign_keys))
+    comment = next(iter(attachments.c.comment_id.foreign_keys))
+    autor = next(iter(attachments.c.autor_id.foreign_keys))
+    assert ticket.ondelete == "RESTRICT"
+    assert comment.ondelete == "RESTRICT"
+    assert autor.ondelete == "RESTRICT"
+    assert comment.column.table.name == "ticket_comments"
+
+
 def test_mappers_resuelven_relaciones() -> None:
     configure_mappers()
 
@@ -156,3 +179,6 @@ def test_mappers_resuelven_relaciones() -> None:
     assert TicketComment.autor.property.mapper.class_ is User
     assert TicketEvent.ticket.property.mapper.class_ is Ticket
     assert TicketEvent.actor.property.mapper.class_ is User
+    assert TicketAttachment.ticket.property.mapper.class_ is Ticket
+    assert TicketAttachment.autor.property.mapper.class_ is User
+    assert TicketAttachment.comentario.property.mapper.class_ is TicketComment

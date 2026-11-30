@@ -23,6 +23,10 @@ class Settings(BaseSettings):
     smtp_from: str = ""
     smtp_tls: bool = True
     public_base_url: str = ""
+    attachments_dir: str = "/data/adjuntos"
+    attachment_max_bytes: int = 5_242_880
+    attachment_max_per_ticket: int = 5
+    attachment_max_per_comment: int = 3
 
 
 @lru_cache

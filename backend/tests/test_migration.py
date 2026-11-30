@@ -28,7 +28,7 @@ def _public_tables(conn: Connection) -> set[str]:
 
 def test_una_sola_cabeza() -> None:
     heads = ScriptDirectory.from_config(_config()).get_heads()
-    assert heads == ["b7c1e0a94f22"]
+    assert heads == ["e3a9c4d17b58"]
 
 
 def test_sql_offline_crea_y_borra_el_dominio() -> None:
@@ -53,6 +53,7 @@ def test_sql_offline_crea_y_borra_el_dominio() -> None:
         "estado_ticket",
         "prioridad_ticket",
         "create table login_attempts",
+        "create table ticket_attachments",
     ):
         assert fragment in sql
 
@@ -70,6 +71,11 @@ def test_sql_offline_crea_y_borra_el_dominio() -> None:
         "drop table login_attempts",
     ):
         assert fragment in down
+
+    attachments = StringIO()
+    with redirect_stdout(attachments):
+        command.downgrade(cfg, "e3a9c4d17b58:b7c1e0a94f22", sql=True)
+    assert "drop table ticket_attachments" in attachments.getvalue().lower()
 
 
 @pytest.fixture
@@ -106,6 +112,7 @@ def test_upgrade_coincide_con_los_modelos_y_downgrade_limpia(
             "ticket_comments",
             "ticket_events",
             "login_attempts",
+            "ticket_attachments",
             "alembic_version",
         } <= _public_tables(conn)
         is_identity = conn.execute(text("""

@@ -5,6 +5,7 @@ from sqlalchemy import (
     DateTime,
     ForeignKey,
     Identity,
+    Integer,
     String,
     Text,
     func,
@@ -52,6 +53,7 @@ class User(Base):
     )
     comentarios: Mapped[list["TicketComment"]] = relationship(back_populates="autor")
     eventos: Mapped[list["TicketEvent"]] = relationship(back_populates="actor")
+    adjuntos: Mapped[list["TicketAttachment"]] = relationship(back_populates="autor")
 
 
 class Ticket(Base):
@@ -104,6 +106,7 @@ class Ticket(Base):
     aprobador: Mapped[User | None] = relationship(foreign_keys=[aprobador_id])
     comentarios: Mapped[list["TicketComment"]] = relationship(back_populates="ticket")
     eventos: Mapped[list["TicketEvent"]] = relationship(back_populates="ticket")
+    adjuntos: Mapped[list["TicketAttachment"]] = relationship(back_populates="ticket")
 
 
 class TicketComment(Base):
@@ -123,6 +126,9 @@ class TicketComment(Base):
 
     ticket: Mapped[Ticket] = relationship(back_populates="comentarios")
     autor: Mapped[User] = relationship(back_populates="comentarios")
+    adjuntos: Mapped[list["TicketAttachment"]] = relationship(
+        back_populates="comentario"
+    )
 
 
 class TicketEvent(Base):
@@ -143,3 +149,30 @@ class TicketEvent(Base):
 
     ticket: Mapped[Ticket] = relationship(back_populates="eventos")
     actor: Mapped[User] = relationship(back_populates="eventos")
+
+
+class TicketAttachment(Base):
+    __tablename__ = "ticket_attachments"
+
+    id: Mapped[int] = mapped_column(Identity(), primary_key=True)
+    ticket_id: Mapped[int] = mapped_column(
+        ForeignKey("tickets.id", ondelete="RESTRICT"),
+        index=True,
+    )
+    comment_id: Mapped[int | None] = mapped_column(
+        ForeignKey("ticket_comments.id", ondelete="RESTRICT"),
+        index=True,
+    )
+    autor_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="RESTRICT"))
+    nombre_original: Mapped[str] = mapped_column(String(200))
+    almacenado: Mapped[str] = mapped_column(String(64), unique=True)
+    tipo_mime: Mapped[str] = mapped_column(String(40))
+    tamano_bytes: Mapped[int] = mapped_column(Integer())
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        server_default=func.now(),
+    )
+
+    ticket: Mapped[Ticket] = relationship(back_populates="adjuntos")
+    comentario: Mapped[TicketComment | None] = relationship(back_populates="adjuntos")
+    autor: Mapped[User] = relationship(back_populates="adjuntos")

@@ -17,7 +17,7 @@ No pongas en ninguna diapositiva:
 
 - Porcentajes, tendencias, “+12 %”, badges de notificación ni gráficos inventados. El panel solo muestra conteos reales por estado.
 - Roles distintos de `tecnico` y `cliente`.
-- Registro público, recuperación de contraseña por correo, adjuntos, chat en vivo, aplicación móvil nativa, ni un historial visible. El historial se guarda en la base y todavía no tiene pantalla ni endpoint. El único correo del sistema es el de una solicitud de aprobación, y solo sale si SMTP está configurado.
+- Registro público, recuperación de contraseña por correo, chat en vivo, aplicación móvil nativa, ni un historial visible. El historial se guarda en la base y todavía no tiene pantalla ni endpoint. El único correo del sistema es el de una solicitud de aprobación, y solo sale si SMTP está configurado. Las imágenes sí se pueden adjuntar: JPEG, PNG o WebP, en el ticket o en un comentario.
 - La promesa de que Netlify reemplaza al servidor. `netlify.toml` solo construye el frontend estático. La API y la base viven en el servidor propio, bajo el mismo dominio. Separar el sitio rompe las cookies.
 
 Propuesta de 16 diapositivas. Cada una indica qué hecho usar, no el texto final.
@@ -38,8 +38,8 @@ Propuesta de 16 diapositivas. Cada una indica qué hecho usar, no el texto final
 | 12 | El celular | El menú ocupa la pantalla. La cola se ve en tarjetas. En escritorio sigue la tabla. |
 | 13 | Cómo se publica | Un servidor con Docker. Hacia internet solo se abren 80 y 443. El dominio va en `SITE_ADDRESS`. `COOKIE_SECURE=true` cuando hay HTTPS. La base queda en `127.0.0.1:5432` de ese servidor. |
 | 14 | Cada noche hay una copia | `pg_dump` a las 02:15, 14 días, y una carpeta fuera de ese disco. Restaurar exige `RESTORE_CONFIRM=si` y detiene el sitio un momento. |
-| 15 | Qué se probó | 50 pruebas de backend y 4 de frontend, listadas más abajo. Cubren el aislamiento entre clientes, el cierre, los usuarios, el login y la aprobación. |
-| 16 | Qué no hace todavía | Sin adjuntos, sin historial en pantalla, sin borrar tickets, sin editar el texto original de un ticket. El correo solo avisa una solicitud de aprobación, y solo si SMTP está configurado. |
+| 15 | Qué se probó | Fase 6: 46 de backend y 4 de frontend, en verde, y esa suite no se relanzó en la fase 7. Fase 8: 50 de backend (esas 46 más 4 de aprobación), relanzadas en verde. |
+| 16 | Qué no hace todavía | Sin historial en pantalla, sin borrar tickets, sin editar el texto original de un ticket. Las imágenes son JPEG, PNG o WebP y viven en un volumen del servidor; la copia de la base no las incluye. El correo solo avisa una solicitud de aprobación, y solo si SMTP está configurado. |
 
 ## 1. Para qué existe
 
@@ -58,12 +58,10 @@ Internet
    │
    ▼
 Caddy  (hacia internet solo 80 y 443, HTTPS automático con el dominio)
-   ├── /api/*   →  backend FastAPI, red interna "edge"
-   └── /*       →  archivos estáticos de React, volumen frontend_dist
-                       │
-                       ▼
-                  PostgreSQL 16, red interna "data"
-                  (el host solo lo ve en 127.0.0.1:5432, nunca en internet)
+   ├── /api/*  →  backend FastAPI, red "edge"  →  PostgreSQL 16, red "data"
+   │                                              el host solo lo ve en 127.0.0.1:5432
+   └── /*      →  archivos estáticos de React
+                  no abren conexión con la base
 ```
 
 El navegador habla con un solo dominio. Por eso no hay CORS: el frontend y la API comparten origen y la cookie de sesión viaja sola. Montar el frontend en otro dominio (incluido el Netlify que solo construye estáticos) deja la API fuera de alcance. El camino de producción previsto es Docker en el servidor propio.
@@ -229,7 +227,7 @@ Valor inicial: `abierto`. Solo un técnico ejecuta el cambio, con `PATCH /api/v1
 
 La aprobación no es obligatoria. El técnico, con el ticket abierto, elige a cualquier usuario activo, un título (1–200) y una descripción (1–4000). Esos dos textos vienen rellenos con “El ticket #N necesita aprobación…” y la indicación de ver el detalle en el apartado Detalle del ticket. El campo de la persona es un texto: filtra por nombre o por correo, sin distinguir mayúsculas ni acentos, y la lista son las cuentas activas ya creadas. `POST /api/v1/tickets/{id}/aprobacion` guarda eso, pasa el ticket a `pendiente_aprobacion` e intenta enviar el título y la descripción por correo a esa persona y a quien abrió el ticket. Si `PUBLIC_BASE_URL` tiene valor, el cuerpo añade el enlace `/tickets/{id}`. Si no hay SMTP configurado, la solicitud igual queda en el panel y la respuesta trae `correo_enviado: false`. Esa persona ve el ticket aunque no lo haya creado, también después de aprobar. `POST /api/v1/tickets/{id}/aprobar` lo pasa a `aprobado`. Hasta entonces el técnico no puede ponerlo en progreso. Un cliente que no es el creador ni quien aprueba sigue recibiendo 404. No hay un botón para rechazar la solicitud.
 
-Cualquier otro salto responde 409 “Transición de estado no permitida”. No se puede reabrir. Al entrar en `cerrado` se guarda `closed_at` en UTC. Un cambio que no altera el estado no se ofrece en la práctica: la pantalla no envía el guardado si el estado elegido es el actual.
+Cualquier otro salto responde 409 “Transición de estado no permitida”. Eso incluye mandar el mismo estado, por ejemplo `en_progreso` cuando el ticket ya está `en_progreso`: la fila no cambia y no se escribe evento. No se puede reabrir. Al entrar en `cerrado` se guarda `closed_at` en UTC. La pantalla ni siquiera llama a la API si el estado elegido es el actual.
 
 Cada alta deja un evento `tipo = "creado"` con `detalle` nulo. Cada cambio de estado deja `tipo = "cambio_estado"` y `detalle` con la forma `abierto → en_progreso`. Pedir aprobación deja `tipo = "solicitud_aprobacion"` y `detalle` con el id de quien aprueba. Aprobar deja `tipo = "aprobado"` y `detalle` nulo. No hay `GET` de esos eventos ni una pantalla de historial.
 
@@ -321,20 +319,22 @@ Orden del listado: `created_at` descendente y, a igualdad, `id` descendente.
 | Columna | Tipo | Regla |
 |---|---|---|
 | `id` | entero identity, PK | |
-| `ticket_id` | FK `tickets.id` | Índice |
-| `autor_id` | FK `users.id` | |
+| `ticket_id` | FK `tickets.id`, `ON DELETE RESTRICT` | Índice. Un `DELETE` del ticket lo rechaza la base mientras exista este comentario |
+| `autor_id` | FK `users.id`, `ON DELETE RESTRICT` | |
 | `mensaje` | text | Hasta 4000 caracteres en la API |
 | `created_at` | timestamptz | |
 
 Orden de lectura: `created_at` ascendente e `id` ascendente. El comentario no se copia a `ticket_events`.
+
+No hay endpoint para borrar un ticket. Si alguien borrara la fila en SQL, PostgreSQL no arrastra comentarios, eventos ni imágenes: las claves `ticket_id` son `ON DELETE RESTRICT`, así que el `DELETE` falla mientras quede uno. Tampoco se borran solos.
 
 ### 6.4 `ticket_events`
 
 | Columna | Tipo | Regla |
 |---|---|---|
 | `id` | entero identity, PK | |
-| `ticket_id` | FK `tickets.id` | Índice |
-| `actor_id` | FK `users.id` | Quién hizo la acción |
+| `ticket_id` | FK `tickets.id`, `ON DELETE RESTRICT` | Índice. Igual que los comentarios: impide borrar el ticket mientras exista el evento |
+| `actor_id` | FK `users.id`, `ON DELETE RESTRICT` | Quién hizo la acción |
 | `tipo` | varchar(50) | Texto, no enum. Hoy se usa `creado`, `cambio_estado`, `asignacion`, `solicitud_aprobacion`, `aprobado` |
 | `detalle` | text, nulo | Puede ir vacío |
 | `created_at` | timestamptz | |
@@ -354,7 +354,7 @@ No hay endpoint de lectura. Existe para una fase futura, no para la presentació
 
 Base: mismo origen que el sitio. Prefijo de negocio: `/api/v1`. Salud: `/api/health`, fuera de ese prefijo.
 
-Veinte endpoints.
+Veintitrés endpoints.
 
 Todas las respuestas de negocio son JSON. Las fechas salen en ISO 8601 con zona horaria. Los errores de negocio son `{"detail":"mensaje"}`. Un cuerpo que no cumple el esquema es 422 y `detail` es una lista de objetos con `loc` y `msg`; la pantalla toma el último tramo de `loc` como nombre del campo.
 
@@ -544,6 +544,30 @@ Sesión con la clave ya cambiada. Cliente o técnico. **201**.
 
 El servidor fija `estado = abierto`, `asignado_a = null`, `creado_por` = quien llama. El cliente no puede abrir el ticket a nombre de otra persona ni mandar un estado inicial. Escribe el evento `creado`.
 
+**201** devuelve el ticket creado, con la forma de la sección 7.14. No devuelve solo el id.
+
+```json
+{
+  "id": 3,
+  "titulo": "No imprime la impresora del pasillo",
+  "descripcion": "Desde esta mañana sale la hoja en blanco.",
+  "estado": "abierto",
+  "prioridad": "media",
+  "categoria": "hardware",
+  "creado_por": 4,
+  "asignado_a": null,
+  "aprobador_id": null,
+  "aprobacion_titulo": null,
+  "aprobacion_descripcion": null,
+  "creador_nombre": "Grace Hopper",
+  "asignado_nombre": null,
+  "aprobador_nombre": null,
+  "created_at": "2026-11-30T18:00:00Z",
+  "updated_at": "2026-11-30T18:00:00Z",
+  "closed_at": null
+}
+```
+
 ### 7.13 `GET /api/v1/tickets/{ticket_id}`
 
 Sesión con la clave ya cambiada. 200: un ticket. Un cliente lo recibe si lo creó o si es `aprobador_id`. Cualquier otro cliente, o un id que no existe: 404 “Ticket no encontrado”. `ticket_id` es entero de ruta.
@@ -587,6 +611,7 @@ Solo técnico con la clave ya cambiada. Cuerpo obligatorio: `{"estado":"en_progr
 | Caso | HTTP | `detail` |
 |---|---|---|
 | Transición válida | 200 | el ticket, con `closed_at` si quedó cerrado |
+| El estado enviado es el que ya tiene, por ejemplo `en_progreso` → `en_progreso` | 409 | Transición de estado no permitida. La fila no cambia y no hay evento |
 | Transición imposible, o cerrar lo ya cerrado | 409 | Transición de estado no permitida |
 | No existe | 404 | Ticket no encontrado |
 | Cliente | 403 | No autorizado |
@@ -630,6 +655,19 @@ Sesión con la clave ya cambiada. Un cliente comenta los que creó y aquellos en
 ```
 
 `mensaje` de 1 a 4000, recortado. Vacío: 422 “El mensaje es obligatorio”. Ticket ajeno o inexistente: 404 “Ticket no encontrado”. Quien fue elegido para aprobar sí puede comentar ese ticket. Se permite con el ticket cerrado. No crea evento.
+
+**201** devuelve el comentario creado, un solo objeto, no una página:
+
+```json
+{
+  "id": 2,
+  "ticket_id": 1,
+  "autor_id": 4,
+  "autor_nombre": "Grace Hopper",
+  "mensaje": "Ya reinicié la impresora.",
+  "created_at": "2026-11-30T18:40:00Z"
+}
+```
 
 ### 7.19 `POST /api/v1/tickets/{ticket_id}/aprobacion`
 
@@ -676,6 +714,18 @@ Sesión con la clave ya cambiada. Sin cuerpo. **200**: el ticket en estado `apro
 | No está pendiente | 409 | Este ticket no está pendiente de aprobación |
 | Lo llama otra persona que sí puede ver el ticket | 403 | No autorizado |
 | Un cliente que no es el creador ni quien aprueba, o el id no existe | 404 | Ticket no encontrado |
+
+### 7.21 Imágenes
+
+Quien puede ver el ticket puede listar, subir y descargar sus imágenes. Un ticket ajeno sigue en 404. Sirve para el ticket y para un comentario.
+
+| Método | Ruta | Qué hace |
+|---|---|---|
+| `GET` | `/api/v1/tickets/{id}/attachments` | Página de metadatos. `limit` y `offset`, máximo 100 |
+| `POST` | `/api/v1/tickets/{id}/attachments` | `multipart`: campo `file` y, si la imagen es de un comentario, `comment_id`. **201** con el metadato |
+| `GET` | `/api/v1/tickets/{id}/attachments/{attachment_id}` | La imagen, `Content-Type` según la firma. No es un archivo público |
+
+El archivo se guarda en el volumen `adjuntos`, montado en el backend en `/data/adjuntos`. Caddy no lo sirve. El nombre en disco es un identificador generado, no el nombre original. Se aceptan JPEG, PNG y WebP mirando los primeros bytes, no la extensión. Cada archivo pesa como máximo 5 MB. Un ticket admite 5 imágenes propias y cada comentario 3. Pasarse del cupo es 409. Un archivo que no es imagen es 422. Uno más grande es 413. Hace falta la librería `python-multipart` solo para leer ese formulario. `pg_dump` no copia estas imágenes: al restaurar la base hay que conservar el volumen.
 
 ## 8. Seguridad, resumida para operar
 
@@ -768,7 +818,12 @@ Durante el desarrollo se ejecutó el script de copia contra la base local, se co
 
 Hay pruebas automáticas. No son un adorno: las de permisos están escritas junto a la función.
 
-Inventario actual: **50 pruebas de backend** (pytest) y **4 de frontend** (Vitest). En esta fase la suite de backend se ejecutó contra una base aislada llamada `tickets_test` y terminó en verde. La fase 7 (copias) no añadió pruebas de pytest: se comprobó el script a mano, como dice la sección 10. Las 4 de frontend no cambiaron.
+Inventario actual: **56 pruebas de backend** (pytest) y **4 de frontend** (Vitest). No es la misma corrida en todas las fases:
+
+- Fase 6: 46 de backend y 4 de frontend, en verde. Esas 50 cuentas (46 + 4) son de esa fase.
+- Fase 7: no añadió pytest y no volvió a lanzarlas. La copia se comprobó a mano, como dice la sección 10.
+- Fase 8: el backend se volvió a lanzar contra una base aislada `tickets_test`. Son 50 pruebas de backend: las 46 anteriores más 4 de aprobación. La primera pasada falló solo porque el test de la cabeza de Alembic seguía esperando la revisión anterior. Corregido el identificador, esa prueba y las 4 de aprobación pasaron. Las demás ya habían pasado en esa misma pasada, antes del cambio de una línea. Las 4 de frontend no se volvieron a lanzar en la fase 7 ni en la 8.
+- Fase 9: la suite de backend se volvió a lanzar contra `tickets_test` y terminó en verde. Son 56 pruebas: las 50 anteriores, una del modelo de imágenes y 5 de permisos y validación de adjuntos. Las 4 de frontend no cambiaron.
 
 Las pruebas que tocan datos no usan la base de desarrollo ni la de producción. Si `DATABASE_URL` no apunta a una base cuyo nombre es exactamente `tickets_test`, esas pruebas se saltan. Salud, modelos y parte de la migración sí corren sin esa base.
 
@@ -880,7 +935,7 @@ Tiempo relativo en español (“Hace 16 min”), calculado en el navegador a par
 
 No hay:
 
-- adjuntos;
+- más formatos de adjunto que JPEG, PNG y WebP;
 - avisos por correo distintos de la solicitud de aprobación;
 - pantalla ni API de historial, aunque los eventos se escriben;
 - edición del título, la descripción, la categoría o la prioridad de un ticket ya creado;

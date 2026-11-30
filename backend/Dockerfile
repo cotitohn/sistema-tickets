@@ -20,7 +20,7 @@ RUN sed -i 's/\r$//' /app/docker-entrypoint.sh \
     && chmod 755 /app/docker-entrypoint.sh \
     && chown -R appuser:appuser /app
 
-USER appuser
+USER root
 
 EXPOSE 8000
 

@@ -2,6 +2,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState, type FormEvent } from "react";
 import { Link, useParams } from "react-router";
 
+import { fetchAttachments, uploadAttachments } from "../api/attachments";
 import { createComment, fetchComments } from "../api/comments";
 import { ApiError } from "../api/http";
 import {
@@ -12,12 +13,18 @@ import {
   updateEstado,
 } from "../api/tickets";
 import { fetchUsers } from "../api/users";
+import { AttachmentGallery, ImagePicker } from "../components/Attachments";
 import { EstadoBadge, PrioridadBadge } from "../components/Badges";
 import { Button } from "../components/Button";
 import { Field, SelectInput, TextArea, TextInput } from "../components/Field";
 import { tiempoRelativo } from "../content/time";
 import { texts } from "../content/texts";
 import { useSession } from "../features/auth/useSession";
+import {
+  MAX_COMMENT_IMAGES,
+  MAX_TICKET_IMAGES,
+  imageError,
+} from "../features/attachments";
 import { validateComment } from "../features/forms";
 import type { EstadoTicket } from "../types/ticket";
 
@@ -48,6 +55,11 @@ export function TicketDetailPage() {
     queryFn: () => fetchComments(ticketId, 100, 0),
     enabled: validId && ticket.isSuccess,
   });
+  const attachments = useQuery({
+    queryKey: ["attachments", ticketId],
+    queryFn: () => fetchAttachments(ticketId),
+    enabled: validId && ticket.isSuccess,
+  });
   const users = useQuery({
     queryKey: ["users", "list"],
     queryFn: () => fetchUsers(100, 0),
@@ -56,10 +68,18 @@ export function TicketDetailPage() {
   const [estado, setEstado] = useState<EstadoTicket | "">("");
   const [asignado, setAsignado] = useState<string | null>(null);
   const [mensaje, setMensaje] = useState("");
+  const [imagenesTicket, setImagenesTicket] = useState<File[]>([]);
+  const [imagenesComentario, setImagenesComentario] = useState<File[]>([]);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState("");
   const [pending, setPending] = useState<
-    "estado" | "asignacion" | "comentario" | "aprobacion" | "aprobar" | null
+    | "estado"
+    | "asignacion"
+    | "comentario"
+    | "imagen"
+    | "aprobacion"
+    | "aprobar"
+    | null
   >(null);
   const [tituloAprobacion, setTituloAprobacion] = useState("");
   const [textoAprobacion, setTextoAprobacion] = useState("");
@@ -181,21 +201,42 @@ export function TicketDetailPage() {
     });
   }
 
+  async function sendImages(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const imagen = imageError(imagenesTicket, MAX_TICKET_IMAGES);
+    setErrors(imagen ? { imagenes: imagen } : {});
+    if (imagen || imagenesTicket.length === 0) {
+      return;
+    }
+    await run("imagen", async () => {
+      await uploadAttachments(ticketId, imagenesTicket);
+      setImagenesTicket([]);
+    });
+  }
+
   async function sendComment(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const nextErrors = validateComment(mensaje);
+    const imagen = imageError(imagenesComentario, MAX_COMMENT_IMAGES);
+    if (imagen) {
+      nextErrors.imagenesComentario = imagen;
+    }
     setErrors(nextErrors);
     if (Object.keys(nextErrors).length > 0) {
       return;
     }
     await run("comentario", async () => {
-      await createComment(ticketId, { mensaje: mensaje.trim() });
+      const comment = await createComment(ticketId, { mensaje: mensaje.trim() });
+      if (imagenesComentario.length > 0) {
+        await uploadAttachments(ticketId, imagenesComentario, comment.id);
+      }
       setMensaje("");
+      setImagenesComentario([]);
     });
   }
 
   async function run(
-    kind: "estado" | "asignacion" | "comentario",
+    kind: "estado" | "asignacion" | "comentario" | "imagen",
     action: () => Promise<void>,
   ) {
     setPending(kind);
@@ -204,6 +245,9 @@ export function TicketDetailPage() {
       await action();
       await queryClient.invalidateQueries({ queryKey: ["tickets"] });
       await queryClient.invalidateQueries({ queryKey: ["comments", ticketId] });
+      await queryClient.invalidateQueries({
+        queryKey: ["attachments", ticketId],
+      });
     } catch (caught) {
       setFormError(
         caught instanceof ApiError ? caught.message : texts.errors.generic,
@@ -252,6 +296,38 @@ export function TicketDetailPage() {
         <p className="mt-2 whitespace-pre-wrap leading-7 text-cyan-50/90">
           {current.descripcion}
         </p>
+        <h3 className="mt-6 text-lg font-semibold">
+          {texts.attachments.heading}
+        </h3>
+        <AttachmentGallery
+          ticketId={ticketId}
+          items={(attachments.data?.items ?? []).filter(
+            (item) => item.comment_id === null,
+          )}
+        />
+        {attachments.data?.items.every((item) => item.comment_id !== null) ? (
+          <p className="mt-2 text-sm text-cyan-50/75">
+            {texts.attachments.empty}
+          </p>
+        ) : null}
+        <form
+          className="mt-4 flex flex-col gap-3"
+          onSubmit={(event) => void sendImages(event)}
+        >
+          <ImagePicker
+            id="imagenes-ticket"
+            files={imagenesTicket}
+            error={errors.imagenes}
+            onChange={setImagenesTicket}
+          />
+          <Button
+            type="submit"
+            variant="ghost"
+            disabled={pending !== null || imagenesTicket.length === 0}
+          >
+            {pending === "imagen" ? texts.detail.pending : texts.attachments.add}
+          </Button>
+        </form>
       </article>
       <div className="flex flex-col gap-4">
         {tecnico ? (
@@ -396,6 +472,12 @@ export function TicketDetailPage() {
                 <p className="mt-1 whitespace-pre-wrap text-sm leading-6">
                   {comment.mensaje}
                 </p>
+                <AttachmentGallery
+                  ticketId={ticketId}
+                  items={(attachments.data?.items ?? []).filter(
+                    (item) => item.comment_id === comment.id,
+                  )}
+                />
                 <p className="mt-2 text-xs text-cyan-50/70">
                   {tiempoRelativo(comment.created_at)}
                 </p>
@@ -424,6 +506,12 @@ export function TicketDetailPage() {
                 onChange={(event) => setMensaje(event.target.value)}
               />
             </Field>
+            <ImagePicker
+              id="imagenes-comentario"
+              files={imagenesComentario}
+              error={errors.imagenesComentario}
+              onChange={setImagenesComentario}
+            />
             {formError ? (
               <p role="alert" className="text-sm text-rose-200">
                 {formError}

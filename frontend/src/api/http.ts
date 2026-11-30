@@ -128,6 +128,51 @@ export async function apiVoid(
   }
 }
 
+export async function apiReadForm<T>(
+  path: string,
+  body: FormData,
+  parse: (value: unknown) => T,
+): Promise<T> {
+  const token = await loadCsrf(false);
+  let response = await sendForm(path, body, token);
+  if (response.status === 403) {
+    const payload: unknown = await response
+      .clone()
+      .json()
+      .catch(() => null);
+    if (readDetail(payload).detail === "CSRF token inválido") {
+      response = await sendForm(path, body, await loadCsrf(true));
+    }
+  }
+  const payload: unknown = await response.json().catch(() => null);
+  if (!response.ok) {
+    const parsed = readDetail(payload);
+    throw new ApiError(response.status, parsed.detail, parsed.fields);
+  }
+  try {
+    return parse(payload);
+  } catch {
+    throw new ApiError(response.status, texts.errors.invalid);
+  }
+}
+
+async function sendForm(
+  path: string,
+  body: FormData,
+  csrf: string,
+): Promise<Response> {
+  const headers = new Headers({
+    Accept: "application/json",
+    "X-CSRF-Token": csrf,
+  });
+  return fetch(path, {
+    method: "POST",
+    credentials: "include",
+    headers,
+    body,
+  });
+}
+
 export async function apiRead<T>(
   path: string,
   method: string,

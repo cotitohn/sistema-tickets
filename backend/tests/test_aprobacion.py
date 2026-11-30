@@ -33,7 +33,7 @@ def clean_db(migrated_database: None) -> Iterator[None]:
     with get_engine().begin() as connection:
         connection.execute(
             text(
-                "TRUNCATE TABLE users, login_attempts, tickets, "
+                "TRUNCATE TABLE users, login_attempts, tickets, ticket_attachments, "
                 "ticket_comments, ticket_events RESTART IDENTITY CASCADE"
             )
         )

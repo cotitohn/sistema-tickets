@@ -32,6 +32,9 @@ class ApiSession:
         path: str,
         json: dict[str, object] | None = None,
         headers: dict[str, str] | None = None,
+        *,
+        files: dict[str, tuple[str, bytes, str]] | None = None,
+        data: dict[str, str] | None = None,
     ) -> httpx.Response:
         async def send() -> httpx.Response:
             transport = httpx.ASGITransport(app=app)
@@ -45,6 +48,8 @@ class ApiSession:
                     path,
                     json=json,
                     headers=headers,
+                    files=files,
+                    data=data,
                 )
                 await response.aread()
                 return response

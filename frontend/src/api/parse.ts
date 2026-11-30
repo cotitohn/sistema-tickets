@@ -1,3 +1,4 @@
+import type { AttachmentPage, AttachmentRead } from "../types/attachment";
 import type { CommentPage, CommentRead } from "../types/comment";
 import type {
   AprobacionResult,
@@ -109,6 +110,35 @@ export function parseAprobacion(value: unknown): AprobacionResult {
   return {
     ticket: parseTicket(record.ticket),
     correo_enviado: readBoolean(record, "correo_enviado"),
+  };
+}
+
+export function parseAttachment(value: unknown): AttachmentRead {
+  const record = readRecord(value);
+  return {
+    id: readNumber(record, "id"),
+    ticket_id: readNumber(record, "ticket_id"),
+    comment_id: readNullableNumber(record, "comment_id"),
+    autor_id: readNumber(record, "autor_id"),
+    autor_nombre: readString(record, "autor_nombre"),
+    nombre_original: readString(record, "nombre_original"),
+    tipo_mime: readString(record, "tipo_mime"),
+    tamano_bytes: readNumber(record, "tamano_bytes"),
+    created_at: readString(record, "created_at"),
+  };
+}
+
+export function parseAttachmentPage(value: unknown): AttachmentPage {
+  const record = readRecord(value);
+  const items = record.items;
+  if (!Array.isArray(items)) {
+    throw new Error("items");
+  }
+  return {
+    items: items.map((item) => parseAttachment(item)),
+    total: readNumber(record, "total"),
+    limit: readNumber(record, "limit"),
+    offset: readNumber(record, "offset"),
   };
 }
 

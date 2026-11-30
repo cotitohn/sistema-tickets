@@ -97,6 +97,23 @@ export const texts = {
     submit: "Crear ticket",
     pending: "Creando…",
   },
+  attachments: {
+    label: "Imágenes",
+    hint: "JPEG, PNG o WebP. Hasta 5 MB. Máximo 5 en el ticket y 3 en cada comentario.",
+    heading: "Imágenes del ticket",
+    empty: "Todavía no hay imágenes.",
+    tooMany: "Seleccionaste más imágenes de las permitidas.",
+    type: "Solo se permiten imágenes JPEG, PNG o WebP.",
+    tooBig: "Cada imagen debe pesar entre 1 byte y 5 MB.",
+    add: "Añadir imágenes",
+    open: "Ver en grande",
+    zoomIn: "Acercar",
+    zoomOut: "Alejar",
+    zoomReset: "Tamaño normal",
+    close: "Cerrar",
+    savedWithoutImage:
+      "El ticket se creó, pero no se pudo guardar una imagen. Puedes añadirla en el detalle.",
+  },
   detail: {
     status: "Cambiar estado",
     saveStatus: "Guardar estado",

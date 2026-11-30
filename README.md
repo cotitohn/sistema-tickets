@@ -59,6 +59,7 @@ Con sesión y la contraseña ya cambiada:
 - `POST /api/v1/tickets/{id}/aprobacion` lo usa un técnico con el ticket abierto. Elige un usuario activo, un título y una descripción. El ticket pasa a `pendiente_aprobacion` y se intenta avisar por correo a esa persona y a quien lo abrió. Sin `SMTP_HOST` la solicitud queda en el panel.
 - `POST /api/v1/tickets/{id}/aprobar` lo usa solo la persona elegida. El ticket pasa a `aprobado` y, desde ahí, el técnico puede ponerlo en progreso. Esa persona ve el ticket aunque no lo haya creado.
 - `GET` y `POST /api/v1/tickets/{id}/comments` agregan comentarios. Un cliente solo entra a los de sus tickets.
+- `POST /api/v1/tickets/{id}/attachments` guarda una imagen JPEG, PNG o WebP del ticket, o de un comentario si se envía `comment_id`. El archivo vive en un volumen del backend, con nombre generado. `GET` lista y descarga con el mismo permiso que el ticket.
 - `PATCH /api/v1/tickets/{id}/asignacion` con `{"asignado_a": id}` o `null` lo usa solo un técnico. El destino tiene que ser un técnico activo.
 - El listado también acepta `estado`, `prioridad`, `asignado_a`, `sin_asignar` y `q`.
 
