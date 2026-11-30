@@ -20,7 +20,12 @@ def test_tablas_del_dominio() -> None:
         "tickets",
         "ticket_comments",
         "ticket_events",
+        "login_attempts",
     }
+    attempts = Base.metadata.tables["login_attempts"]
+    assert attempts.c.subject.primary_key
+    assert attempts.c.subject.type.length == 320
+    assert attempts.c.locked_until.nullable is True
     for name in ("users", "tickets", "ticket_comments", "ticket_events"):
         column = Base.metadata.tables[name].c.id
         assert column.primary_key

@@ -1,6 +1,6 @@
 # Sistema de tickets IT
 
-Monolito modular para soporte interno. La fase 1 dejó la estructura, Docker y PostgreSQL. La fase 2 añade los modelos y la migración inicial. Todavía no hay autenticación ni pantallas de tickets.
+Monolito modular para soporte interno. Hay estructura, modelos y autenticación con roles. Todavía no hay pantallas de tickets.
 
 Las reglas del proyecto están en [AGENTS.md](AGENTS.md).
 
@@ -37,8 +37,20 @@ El frontend usa TypeScript **6.0.3**, no 7.0.2: `typescript-eslint` 8.74.0 solo 
 
 No hay `package-lock.json` porque en esta máquina no está Node. La imagen hace `npm install` con esas versiones exactas. Cuando haya Node, genera el lock y se puede pasar el Dockerfile a `npm ci`.
 
+## Primer técnico
+
+No hay registro público. Con el backend y la base en marcha:
+
+```powershell
+docker compose run --rm backend python -m app.cli create-tecnico --nombre "Ada Lovelace" --email ada@example.com --password "clave-segura-12"
+```
+
+Esa cuenta no obliga a cambiar la contraseña. Las que cree un técnico desde `POST /api/v1/users` sí. Antes de entrar hay que pedir `GET /api/v1/auth/csrf` y enviar esa clave en la cabecera `X-CSRF-Token`. El acceso queda en la cookie `access_token`.
+
+Agrega `JWT_SECRET` al `.env` (está en `.env.example`) antes del próximo arranque. Sin esa variable el backend no inicia.
+
 ## Siguiente fase
 
-Autenticación y roles. No se avanza sin confirmación.
+Tickets. No se avanza sin confirmación.
 
-La migración se aplica sola al arrancar el backend (`alembic upgrade head`). Revísala antes del primer `docker compose up` de esta rama. El ciclo real contra PostgreSQL usa una base aparte llamada `tickets_test`; el `pytest` de arriba la omite si esa base no está definida.
+La migración se aplica sola al arrancar el backend (`alembic upgrade head`). El `pytest` de arriba omite los permisos de autenticación si `DATABASE_URL` no apunta a una base llamada `tickets_test`.

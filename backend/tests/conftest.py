@@ -6,6 +6,8 @@ os.environ.setdefault(
     "postgresql+psycopg://tickets:test@db:5432/tickets",
 )
 os.environ.setdefault("APP_ENV", "test")
+os.environ.setdefault("JWT_SECRET", "test-jwt-secret-with-32-characters-min")
+os.environ.setdefault("COOKIE_SECURE", "false")
 
 import anyio  # noqa: E402
 import httpx  # noqa: E402

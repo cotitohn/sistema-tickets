@@ -1,5 +1,6 @@
 from functools import lru_cache
 
+from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -8,6 +9,13 @@ class Settings(BaseSettings):
 
     database_url: str
     app_env: str = "production"
+    jwt_secret: str = Field(min_length=32)
+    jwt_ttl_minutes: int = 60
+    cookie_secure: bool = False
+    login_max_failures: int = 5
+    login_ip_max_failures: int = 30
+    login_window_minutes: int = 15
+    login_lockout_minutes: int = 15
 
 
 @lru_cache

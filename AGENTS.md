@@ -150,6 +150,7 @@ Todo cambio de esquema se hace **con migración Alembic**. Nunca uses `Base.meta
 - Si hay adjuntos: validar tipo y tamaño, guardar fuera del directorio público y con nombre generado.
 - Producción: sin modo debug, docs de la API (`/docs`) desactivadas o protegidas, CORS cerrado.
 - Mensajes de error de login genéricos (no revelar si el email existe).
+- Decisiones de esta fase: Argon2id (`argon2-cffi`) y JWT HS256 de 60 minutos en la cookie `access_token`. CSRF con cookie `csrf_token` y cabecera `X-CSRF-Token`. Cinco fallos por correo en 15 minutos bloquean 15 minutos; por IP el tope es 30 para no cerrar la oficina detrás de una sola salida. Contraseña de alta: mínimo 12 caracteres. El técnico creado por CLI no está obligado a cambiarla; las cuentas creadas por un técnico sí.
 
 ## 10. Docker y despliegue
 
