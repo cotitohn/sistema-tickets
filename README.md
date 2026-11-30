@@ -1,6 +1,6 @@
 # Sistema de tickets IT
 
-Monolito modular para soporte interno. Esta carpeta es la **fase 1**: estructura, Docker, PostgreSQL y un chequeo de salud. No hay usuarios ni tickets todavía.
+Monolito modular para soporte interno. La fase 1 dejó la estructura, Docker y PostgreSQL. La fase 2 añade los modelos y la migración inicial. Todavía no hay autenticación ni pantallas de tickets.
 
 Las reglas del proyecto están en [AGENTS.md](AGENTS.md).
 
@@ -26,8 +26,8 @@ En producción, `SITE_ADDRESS` pasa de `http://localhost` al dominio (sin esquem
 
 ```powershell
 docker compose run --rm --no-deps backend pytest
-docker compose run --rm --no-deps backend ruff check app tests
-docker compose run --rm --no-deps backend black --check app tests
+docker compose run --rm --no-deps backend ruff check app tests alembic/versions
+docker compose run --rm --no-deps backend black --check app tests alembic/versions
 docker compose run --rm --no-deps --entrypoint npm frontend test
 ```
 
@@ -39,4 +39,6 @@ No hay `package-lock.json` porque en esta máquina no está Node. La imagen hace
 
 ## Siguiente fase
 
-Modelos y la primera migración Alembic. El punto de partida es `backend/app/models/` y `backend/alembic/versions/`. No se avanza sin confirmación.
+Autenticación y roles. No se avanza sin confirmación.
+
+La migración se aplica sola al arrancar el backend (`alembic upgrade head`). Revísala antes del primer `docker compose up` de esta rama. El ciclo real contra PostgreSQL usa una base aparte llamada `tickets_test`; el `pytest` de arriba la omite si esa base no está definida.

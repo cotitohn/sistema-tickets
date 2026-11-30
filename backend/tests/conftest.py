@@ -7,6 +7,7 @@ os.environ.setdefault(
 )
 os.environ.setdefault("APP_ENV", "test")
 
+import anyio  # noqa: E402
 import httpx  # noqa: E402
 import pytest  # noqa: E402
 
@@ -24,17 +25,40 @@ class BrokenDb:
         raise RuntimeError("db down")
 
 
-def _client_for(database: object) -> httpx.Client:
-    def override_db() -> Iterator[object]:
-        yield database
+class ApiClient:
+    """Cliente síncrono sobre el transporte ASGI async de httpx."""
 
-    app.dependency_overrides[get_db] = override_db
-    transport = httpx.ASGITransport(app=app)
-    return httpx.Client(transport=transport, base_url="http://test")
+    def __init__(self, database: object) -> None:
+        self._database = database
+
+    def get(self, path: str) -> httpx.Response:
+        def override_db() -> Iterator[object]:
+            yield self._database
+
+        app.dependency_overrides[get_db] = override_db
+
+        async def request() -> httpx.Response:
+            transport = httpx.ASGITransport(app=app)
+            async with httpx.AsyncClient(
+                transport=transport,
+                base_url="http://test",
+            ) as client:
+                response = await client.get(path)
+                await response.aread()
+                return response
+
+        return anyio.run(request)
+
+    def close(self) -> None:
+        return None
+
+
+def _client_for(database: object) -> ApiClient:
+    return ApiClient(database)
 
 
 @pytest.fixture
-def client() -> Iterator[httpx.Client]:
+def client() -> Iterator[ApiClient]:
     http = _client_for(FakeDb())
     try:
         yield http
@@ -44,7 +68,7 @@ def client() -> Iterator[httpx.Client]:
 
 
 @pytest.fixture
-def client_db_down() -> Iterator[httpx.Client]:
+def client_db_down() -> Iterator[ApiClient]:
     http = _client_for(BrokenDb())
     try:
         yield http

@@ -107,9 +107,13 @@ Reglas obligatorias:
 - **ticket_comments**: id, ticket_id, autor_id, mensaje, created_at
 - **ticket_events** (historial): id, ticket_id, actor_id, tipo, detalle, created_at
 
-Estados: `abierto → en_progreso → esperando_cliente → cerrado`. Las transiciones se validan en el `service`, no en el router. Solo técnicos las ejecutan.
+Estados: `abierto → en_progreso → esperando_cliente → cerrado`. El valor inicial es `abierto`. Las transiciones se validan en el `service`, no en el router. Solo técnicos las ejecutan.
 
-Índices: `tickets(creado_por)`, `tickets(estado)`, `tickets(asignado_a)`.
+Prioridades: `baja`, `media`, `alta`, `urgente`.
+
+`categoria` (máximo 80) y el `tipo` del historial (máximo 50) son texto, no enums. `detalle` puede ir vacío. El correo se persiste en minúsculas; la base rechaza otro formato.
+
+Índices: `tickets(creado_por)`, `tickets(estado)`, `tickets(asignado_a)`. También `ticket_comments(ticket_id)` y `ticket_events(ticket_id)`.
 
 Todo cambio de esquema se hace **con migración Alembic**. Nunca uses `Base.metadata.create_all()` fuera de tests.
 
