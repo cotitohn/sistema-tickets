@@ -65,6 +65,7 @@ def test_cliente_comenta_en_su_ticket(clean_db: None) -> None:
     assert created.status_code == 201
     body = created.json()
     assert body["mensaje"] == "Sigue sin imprimir."
+    assert body["autor_nombre"] == "Bea"
     assert body["ticket_id"] == ticket_id
     assert body["autor_id"] == bea.request("GET", "/api/v1/auth/me").json()["id"]
 

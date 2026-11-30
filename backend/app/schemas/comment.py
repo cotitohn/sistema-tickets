@@ -2,6 +2,8 @@ from datetime import datetime
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
+from app.models.domain import TicketComment
+
 
 def _mensaje(value: str) -> str:
     limpio = value.strip()
@@ -25,8 +27,20 @@ class CommentRead(BaseModel):
     id: int
     ticket_id: int
     autor_id: int
+    autor_nombre: str
     mensaje: str
     created_at: datetime
+
+
+def comment_to_read(comment: TicketComment) -> CommentRead:
+    return CommentRead(
+        id=comment.id,
+        ticket_id=comment.ticket_id,
+        autor_id=comment.autor_id,
+        autor_nombre=comment.autor.nombre,
+        mensaje=comment.mensaje,
+        created_at=comment.created_at,
+    )
 
 
 class CommentPage(BaseModel):

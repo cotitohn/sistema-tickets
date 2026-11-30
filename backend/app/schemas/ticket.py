@@ -2,6 +2,7 @@ from datetime import datetime
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
+from app.models.domain import Ticket
 from app.models.enums import EstadoTicket, PrioridadTicket
 
 
@@ -60,6 +61,8 @@ class TicketRead(BaseModel):
     categoria: str
     creado_por: int
     asignado_a: int | None
+    creador_nombre: str
+    asignado_nombre: str | None
     created_at: datetime
     updated_at: datetime
     closed_at: datetime | None
@@ -70,3 +73,22 @@ class TicketPage(BaseModel):
     total: int
     limit: int
     offset: int
+
+
+def ticket_to_read(ticket: Ticket) -> TicketRead:
+    asignado = ticket.asignado.nombre if ticket.asignado is not None else None
+    return TicketRead(
+        id=ticket.id,
+        titulo=ticket.titulo,
+        descripcion=ticket.descripcion,
+        estado=ticket.estado,
+        prioridad=ticket.prioridad,
+        categoria=ticket.categoria,
+        creado_por=ticket.creado_por,
+        asignado_a=ticket.asignado_a,
+        creador_nombre=ticket.creador.nombre,
+        asignado_nombre=asignado,
+        created_at=ticket.created_at,
+        updated_at=ticket.updated_at,
+        closed_at=ticket.closed_at,
+    )

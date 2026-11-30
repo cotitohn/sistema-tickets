@@ -4,7 +4,7 @@ from sqlalchemy.orm import Session
 
 from app.core.exceptions import AppError
 from app.models.domain import Ticket, TicketEvent, User
-from app.models.enums import EstadoTicket, Rol
+from app.models.enums import EstadoTicket, PrioridadTicket, Rol
 from app.repositories import ticket as ticket_repository
 from app.repositories import user as user_repository
 from app.schemas.ticket import TicketCreate
@@ -66,10 +66,22 @@ def list_tickets(
     actor: User,
     limit: int,
     offset: int,
+    *,
+    estado: EstadoTicket | None = None,
+    prioridad: PrioridadTicket | None = None,
+    asignado_a: int | None = None,
+    sin_asignar: bool = False,
+    q: str | None = None,
 ) -> tuple[list[Ticket], int]:
+    texto = q.strip() if q else ""
     return ticket_repository.list_tickets(
         db,
         creado_por=_creado_por(actor),
+        estado=estado,
+        prioridad=prioridad,
+        asignado_a=asignado_a,
+        sin_asignar=sin_asignar,
+        q=texto or None,
         limit=limit,
         offset=offset,
     )

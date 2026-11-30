@@ -4,12 +4,14 @@ from sqlalchemy.orm import Session
 from app.core.dependencies import require_password_changed, require_tecnico
 from app.db.session import get_db
 from app.models.domain import User
+from app.models.enums import EstadoTicket, PrioridadTicket
 from app.schemas.ticket import (
     TicketAsignacion,
     TicketCreate,
     TicketPage,
     TicketRead,
     TicketUpdate,
+    ticket_to_read,
 )
 from app.services import ticket as ticket_service
 
@@ -22,10 +24,25 @@ def list_tickets(
     actor: User = Depends(require_password_changed),
     limit: int = Query(50, ge=1, le=100),
     offset: int = Query(0, ge=0),
+    estado: EstadoTicket | None = None,
+    prioridad: PrioridadTicket | None = None,
+    asignado_a: int | None = Query(default=None, ge=1),
+    sin_asignar: bool = False,
+    q: str | None = Query(default=None, max_length=200),
 ) -> TicketPage:
-    items, total = ticket_service.list_tickets(db, actor, limit, offset)
+    items, total = ticket_service.list_tickets(
+        db,
+        actor,
+        limit,
+        offset,
+        estado=estado,
+        prioridad=prioridad,
+        asignado_a=asignado_a,
+        sin_asignar=sin_asignar,
+        q=q,
+    )
     return TicketPage(
-        items=[TicketRead.model_validate(item) for item in items],
+        items=[ticket_to_read(item) for item in items],
         total=total,
         limit=limit,
         offset=offset,
@@ -39,7 +56,7 @@ def create_ticket(
     actor: User = Depends(require_password_changed),
 ) -> TicketRead:
     ticket = ticket_service.create_ticket(db, actor, data)
-    return TicketRead.model_validate(ticket)
+    return ticket_to_read(ticket)
 
 
 @router.get("/{ticket_id}", response_model=TicketRead)
@@ -49,7 +66,7 @@ def get_ticket(
     actor: User = Depends(require_password_changed),
 ) -> TicketRead:
     ticket = ticket_service.get_ticket(db, actor, ticket_id)
-    return TicketRead.model_validate(ticket)
+    return ticket_to_read(ticket)
 
 
 @router.patch("/{ticket_id}", response_model=TicketRead)
@@ -60,7 +77,7 @@ def change_estado(
     actor: User = Depends(require_tecnico),
 ) -> TicketRead:
     ticket = ticket_service.change_estado(db, actor, ticket_id, data.estado)
-    return TicketRead.model_validate(ticket)
+    return ticket_to_read(ticket)
 
 
 @router.patch("/{ticket_id}/asignacion", response_model=TicketRead)
@@ -71,4 +88,4 @@ def assign_ticket(
     actor: User = Depends(require_tecnico),
 ) -> TicketRead:
     ticket = ticket_service.assign_ticket(db, actor, ticket_id, data.asignado_a)
-    return TicketRead.model_validate(ticket)
+    return ticket_to_read(ticket)

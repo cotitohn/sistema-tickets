@@ -1,8 +1,5 @@
 export type EstadoTicket =
-  | "abierto"
-  | "en_progreso"
-  | "esperando_cliente"
-  | "cerrado";
+  "abierto" | "en_progreso" | "esperando_cliente" | "cerrado";
 
 export type PrioridadTicket = "baja" | "media" | "alta" | "urgente";
 
@@ -30,6 +27,8 @@ export interface TicketRead {
   categoria: string;
   creado_por: number;
   asignado_a: number | null;
+  creador_nombre: string;
+  asignado_nombre: string | null;
   created_at: string;
   updated_at: string;
   closed_at: string | null;

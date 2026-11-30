@@ -1,5 +1,5 @@
 from sqlalchemy import func, select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, joinedload
 
 from app.models.domain import TicketComment
 
@@ -21,11 +21,16 @@ def list_for_ticket(
     total = (
         db.scalar(select(func.count()).select_from(TicketComment).where(filtro)) or 0
     )
-    rows = db.scalars(
-        select(TicketComment)
-        .where(filtro)
-        .order_by(TicketComment.created_at, TicketComment.id)
-        .limit(limit)
-        .offset(offset)
-    ).all()
+    rows = (
+        db.scalars(
+            select(TicketComment)
+            .where(filtro)
+            .options(joinedload(TicketComment.autor))
+            .order_by(TicketComment.created_at, TicketComment.id)
+            .limit(limit)
+            .offset(offset)
+        )
+        .unique()
+        .all()
+    )
     return list(rows), total

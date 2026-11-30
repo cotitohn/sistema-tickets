@@ -4,7 +4,7 @@ from sqlalchemy.orm import Session
 from app.core.dependencies import require_password_changed
 from app.db.session import get_db
 from app.models.domain import User
-from app.schemas.comment import CommentCreate, CommentPage, CommentRead
+from app.schemas.comment import CommentCreate, CommentPage, CommentRead, comment_to_read
 from app.services import comment as comment_service
 
 router = APIRouter(prefix="/tickets/{ticket_id}/comments", tags=["comments"])
@@ -20,7 +20,7 @@ def list_comments(
 ) -> CommentPage:
     items, total = comment_service.list_comments(db, actor, ticket_id, limit, offset)
     return CommentPage(
-        items=[CommentRead.model_validate(item) for item in items],
+        items=[comment_to_read(item) for item in items],
         total=total,
         limit=limit,
         offset=offset,
@@ -35,4 +35,4 @@ def create_comment(
     actor: User = Depends(require_password_changed),
 ) -> CommentRead:
     comment = comment_service.create_comment(db, actor, ticket_id, data)
-    return CommentRead.model_validate(comment)
+    return comment_to_read(comment)

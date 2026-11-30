@@ -68,6 +68,8 @@ def test_cliente_crea_y_ve_solo_los_suyos(clean_db: None) -> None:
     assert body["asignado_a"] is None
     assert body["closed_at"] is None
     assert body["titulo"] == "No imprime"
+    assert body["creador_nombre"] == "Bea"
+    assert body["asignado_nombre"] is None
     assert "password" not in body
 
     listed = bea.request("GET", "/api/v1/tickets")
@@ -200,6 +202,36 @@ def test_debe_cambiar_password_antes_de_crear(clean_db: None) -> None:
     blocked = bea.write("POST", "/api/v1/tickets", TICKET)
     assert blocked.status_code == 403
     assert blocked.json()["detail"] == "Debes cambiar tu contraseña"
+
+
+def test_filtros_no_revelan_tickets_ajenos(clean_db: None) -> None:
+    tecnico = _tecnico()
+    bea = _cliente(tecnico, "Bea", "bea@example.com")
+    carlos = _cliente(tecnico, "Carlos", "carlos@example.com")
+    bea.write("POST", "/api/v1/tickets", TICKET)
+    other = {
+        "titulo": "Correo lento",
+        "descripcion": "El correo tarda en abrir.",
+        "prioridad": "baja",
+        "categoria": "software",
+    }
+    created = carlos.write("POST", "/api/v1/tickets", other)
+    assert created.status_code == 201
+    assert created.json()["creador_nombre"] == "Carlos"
+
+    filtered = tecnico.request("GET", "/api/v1/tickets?prioridad=baja")
+    assert filtered.status_code == 200
+    assert filtered.json()["total"] == 1
+    assert filtered.json()["items"][0]["titulo"] == "Correo lento"
+
+    hidden = bea.request("GET", "/api/v1/tickets?prioridad=baja")
+    assert hidden.json()["total"] == 0
+    found = tecnico.request("GET", "/api/v1/tickets?q=%25")
+    assert found.json()["total"] == 0
+    by_text = tecnico.request("GET", "/api/v1/tickets?q=correo")
+    assert by_text.json()["total"] == 1
+    unassigned = tecnico.request("GET", "/api/v1/tickets?sin_asignar=true")
+    assert unassigned.json()["total"] == 2
 
 
 def _tecnico() -> ApiSession:

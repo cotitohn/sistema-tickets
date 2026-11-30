@@ -113,6 +113,8 @@ Transiciones de la fase de tickets: desde `abierto` se puede pasar a `en_progres
 
 Comentarios: `GET` y `POST /api/v1/tickets/{id}/comments`. Un cliente solo accede a los de sus tickets; un ticket ajeno responde 404. `mensaje` admite como máximo 4000 caracteres. Se puede comentar aunque el ticket esté cerrado. El comentario no se copia al historial. Asignación: `PATCH /api/v1/tickets/{id}/asignacion` con `asignado_a` de un técnico activo, o `null` para quitarla. Solo un técnico asigna. Un cliente o un técnico inactivo responden 409; un usuario que no existe, 404. Cada cambio real de asignación deja un evento `asignacion`.
 
+El listado acepta `estado`, `prioridad`, `asignado_a`, `sin_asignar` y `q` (busca en el título; `%` y `_` son literales). Esos filtros se suman al del propietario: un cliente sigue sin ver tickets ajenos. `TicketRead` incluye `creador_nombre` y `asignado_nombre`. `CommentRead` incluye `autor_nombre`.
+
 Prioridades: `baja`, `media`, `alta`, `urgente`.
 
 `categoria` (máximo 80) y el `tipo` del historial (máximo 50) son texto, no enums. `detalle` puede ir vacío. El correo se persiste en minúsculas; la base rechaza otro formato.

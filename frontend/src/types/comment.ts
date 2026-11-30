@@ -6,6 +6,7 @@ export interface CommentRead {
   id: number;
   ticket_id: number;
   autor_id: number;
+  autor_nombre: string;
   mensaje: string;
   created_at: string;
 }
