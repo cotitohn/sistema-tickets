@@ -5,13 +5,14 @@ export function StatCard({
 }: {
   label: string;
   value: string;
-  tone: "blue" | "cyan" | "amber" | "green";
+  tone: "blue" | "cyan" | "amber" | "green" | "violet";
 }) {
   const glow: Record<typeof tone, string> = {
     blue: "from-sky-400/30",
     cyan: "from-cyan-300/30",
     amber: "from-amber-300/30",
     green: "from-emerald-300/30",
+    violet: "from-violet-300/30",
   };
   return (
     <article className="panel relative overflow-hidden px-5 py-4">

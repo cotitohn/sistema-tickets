@@ -84,7 +84,7 @@ Solo existen **dos roles**: `tecnico` y `cliente`. No inventes otros.
 | Acción | Cliente | Técnico |
 |---|---|---|
 | Crear ticket | Sí | Sí |
-| Ver tickets | **Solo los que él creó** | Todos |
+| Ver tickets | **Los que él creó y aquellos en los que es quien aprueba** | Todos |
 | Ver estado de sus tickets | Sí | Sí |
 | Comentar | Solo en los suyos | En todos |
 | Cambiar estado / cerrar | **No** | Sí |
@@ -94,7 +94,7 @@ Solo existen **dos roles**: `tecnico` y `cliente`. No inventes otros.
 Reglas obligatorias:
 
 1. **No hay registro público.** Solo un técnico crea cuentas. No crees endpoint ni pantalla de auto-registro.
-2. **El filtro por propietario se aplica en el backend, a nivel de consulta** (`WHERE creado_por = :usuario_actual`) para clientes. Un cliente que pida el ID de un ticket ajeno recibe **404** (no 403, para no revelar que existe).
+2. **El filtro por propietario se aplica en el backend, a nivel de consulta** (`creado_por = :usuario_actual OR aprobador_id = :usuario_actual`) para clientes. Un cliente que pida el ID de un ticket ajeno recibe **404** (no 403, para no revelar que existe). Quien aprueba sigue sin ver el resto.
 3. Los permisos se implementan como dependencias de FastAPI reutilizables (`require_tecnico`, `get_current_user`), no con `if` repartidos por los routers.
 4. Ocultar botones en el frontend es solo UX; la autorización real siempre se valida en la API.
 5. Un técnico no puede borrarse ni degradarse a sí mismo si es el último técnico activo.
@@ -103,15 +103,15 @@ Reglas obligatorias:
 ## 6. Modelo de datos
 
 - **users**: id, nombre, email (único, minúsculas), password_hash, rol (enum `tecnico|cliente`), activo, debe_cambiar_password, created_at
-- **tickets**: id, titulo, descripcion, estado (enum), prioridad (enum), categoria, creado_por (FK users), asignado_a (FK users, nullable), created_at, updated_at, closed_at
+- **tickets**: id, titulo, descripcion, estado (enum), prioridad (enum), categoria, creado_por (FK users), asignado_a (FK users, nullable), aprobador_id (FK users, nullable), aprobacion_titulo, aprobacion_descripcion, created_at, updated_at, closed_at
 - **ticket_comments**: id, ticket_id, autor_id, mensaje, created_at
 - **ticket_events** (historial): id, ticket_id, actor_id, tipo, detalle, created_at
 
-Estados: `abierto → en_progreso → esperando_cliente → cerrado`. El valor inicial es `abierto`. Las transiciones se validan en el `service`, no en el router. Solo técnicos las ejecutan.
+Estados: `abierto → en_progreso → esperando_cliente → cerrado`. El valor inicial es `abierto`. Desde `abierto` también se puede pedir aprobación: el técnico elige un usuario activo, un título y una descripción, y el ticket pasa a `pendiente_aprobacion`. En la pantalla escribe nombre o correo y la lista se filtra. El correo se intenta enviar a esa persona y a quien abrió el ticket, con la biblioteca estándar (`smtplib`); si `SMTP_HOST` o `SMTP_FROM` están vacíos, la solicitud se guarda igual y `correo_enviado` es falso. Quien debe aprobar ve el ticket aunque no lo haya creado, también después de aprobar. Solo esa persona lo pasa a `aprobado`. Desde `aprobado` el técnico sigue a `en_progreso` o `cerrado`. Mientras está `pendiente_aprobacion` no se puede empezar a trabajarlo. Las transiciones se validan en el `service`, no en el router. Solo técnicos cambian el estado de trabajo; la aprobación la confirma el usuario elegido.
 
 Transiciones de la fase de tickets: desde `abierto` se puede pasar a `en_progreso` o `cerrado`; desde `en_progreso`, a `esperando_cliente` o `cerrado`; desde `esperando_cliente`, a `en_progreso` o `cerrado`. `cerrado` no cambia. Al cerrar se guarda `closed_at`. Cada alta deja un evento `creado` y cada cambio de estado un evento `cambio_estado`; todavía no hay endpoint para leer ese historial. `descripcion` admite como máximo 8000 caracteres.
 
-Comentarios: `GET` y `POST /api/v1/tickets/{id}/comments`. Un cliente solo accede a los de sus tickets; un ticket ajeno responde 404. `mensaje` admite como máximo 4000 caracteres. Se puede comentar aunque el ticket esté cerrado. El comentario no se copia al historial. Asignación: `PATCH /api/v1/tickets/{id}/asignacion` con `asignado_a` de un técnico activo, o `null` para quitarla. Solo un técnico asigna. Un cliente o un técnico inactivo responden 409; un usuario que no existe, 404. Cada cambio real de asignación deja un evento `asignacion`.
+Comentarios: `GET` y `POST /api/v1/tickets/{id}/comments`. Un cliente accede a los de sus tickets y a los que debe aprobar; un ticket ajeno responde 404. `mensaje` admite como máximo 4000 caracteres. Se puede comentar aunque el ticket esté cerrado. El comentario no se copia al historial. Asignación: `PATCH /api/v1/tickets/{id}/asignacion` con `asignado_a` de un técnico activo, o `null` para quitarla. Solo un técnico asigna. Un cliente o un técnico inactivo responden 409; un usuario que no existe, 404. Cada cambio real de asignación deja un evento `asignacion`.
 
 El listado acepta `estado`, `prioridad`, `asignado_a`, `sin_asignar` y `q` (busca en el título; `%` y `_` son literales). Esos filtros se suman al del propietario: un cliente sigue sin ver tickets ajenos. `TicketRead` incluye `creador_nombre` y `asignado_nombre`. `CommentRead` incluye `autor_nombre`.
 
@@ -160,7 +160,7 @@ Todo cambio de esquema se hace **con migración Alembic**. Nunca uses `Base.meta
 
 ## 10. Docker y despliegue
 
-- Servicios: `caddy`, `backend`, `frontend` (build), `db`. Solo `caddy` expone 80/443.
+- Servicios: `caddy`, `backend`, `frontend` (build), `db`. Hacia internet solo `caddy` expone 80/443. `db` publica `127.0.0.1:5432` para TablePlus en el propio servidor. No abrir 5432 en el firewall; desde otro equipo se usa un túnel SSH hacia ese localhost.
 - `db` con volumen nombrado (`pgdata`) y healthcheck; `backend` con `depends_on` por healthcheck.
 - Migraciones: `alembic upgrade head` antes de arrancar el backend (comando de entrada o paso explícito, no a mano).
 - Secretos solo en `.env` (fuera de git); mantén `.env.example` actualizado.
@@ -183,7 +183,7 @@ Usa una base de datos de test aislada, nunca la de desarrollo ni producción.
 
 ## 12. Cómo debes trabajar conmigo
 
-1. **Una fase a la vez.** Orden cumplido: (1) estructura + Docker + BD, (2) modelos + migraciones, (3) auth y roles, (4) tickets, (5) comentarios y asignación, (6) frontend, (7) despliegue y backups. No empieces trabajo nuevo sin que yo lo confirme.
+1. **Una fase a la vez.** Orden cumplido: (1) estructura + Docker + BD, (2) modelos + migraciones, (3) auth y roles, (4) tickets, (5) comentarios y asignación, (6) frontend, (7) despliegue y backups, (8) aprobación opcional. No empieces trabajo nuevo sin que yo lo confirme.
 2. Antes de un cambio grande, explica brevemente el plan y los archivos que tocarás.
 3. No cambies archivos que no tengan relación con la tarea. No refactorices "de paso".
 4. No añadas dependencias nuevas sin justificarlas y sin mi aprobación.

@@ -1,4 +1,6 @@
 import type {
+  AprobacionCreate,
+  AprobacionResult,
   EstadoTicket,
   PrioridadTicket,
   TicketCreate,
@@ -7,7 +9,7 @@ import type {
   TicketUpdate,
 } from "../types/ticket";
 import { apiRead } from "./http";
-import { parseTicket, parseTicketPage } from "./parse";
+import { parseAprobacion, parseTicket, parseTicketPage } from "./parse";
 
 export interface TicketFilters {
   limit: number;
@@ -73,4 +75,20 @@ export function updateAsignacion(
       asignado_a: asignadoA,
     },
   );
+}
+
+export function requestApproval(
+  ticketId: number,
+  data: AprobacionCreate,
+): Promise<AprobacionResult> {
+  return apiRead(
+    `/api/v1/tickets/${ticketId}/aprobacion`,
+    "POST",
+    parseAprobacion,
+    data,
+  );
+}
+
+export function approveTicket(ticketId: number): Promise<TicketRead> {
+  return apiRead(`/api/v1/tickets/${ticketId}/aprobar`, "POST", parseTicket);
 }

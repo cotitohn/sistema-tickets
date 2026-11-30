@@ -12,6 +12,8 @@ import type { EstadoTicket, PrioridadTicket } from "../types/ticket";
 const pageSize = 8;
 const estados: EstadoTicket[] = [
   "abierto",
+  "pendiente_aprobacion",
+  "aprobado",
   "en_progreso",
   "esperando_cliente",
   "cerrado",

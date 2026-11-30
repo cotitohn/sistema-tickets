@@ -10,6 +10,8 @@ class Rol(enum.StrEnum):
 
 class EstadoTicket(enum.StrEnum):
     abierto = "abierto"
+    pendiente_aprobacion = "pendiente_aprobacion"
+    aprobado = "aprobado"
     en_progreso = "en_progreso"
     esperando_cliente = "esperando_cliente"
     cerrado = "cerrado"

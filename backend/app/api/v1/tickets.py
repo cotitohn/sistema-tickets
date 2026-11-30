@@ -6,6 +6,8 @@ from app.db.session import get_db
 from app.models.domain import User
 from app.models.enums import EstadoTicket, PrioridadTicket
 from app.schemas.ticket import (
+    AprobacionCreate,
+    AprobacionResult,
     TicketAsignacion,
     TicketCreate,
     TicketPage,
@@ -88,4 +90,25 @@ def assign_ticket(
     actor: User = Depends(require_tecnico),
 ) -> TicketRead:
     ticket = ticket_service.assign_ticket(db, actor, ticket_id, data.asignado_a)
+    return ticket_to_read(ticket)
+
+
+@router.post("/{ticket_id}/aprobacion", response_model=AprobacionResult)
+def request_approval(
+    ticket_id: int,
+    data: AprobacionCreate,
+    db: Session = Depends(get_db),
+    actor: User = Depends(require_tecnico),
+) -> AprobacionResult:
+    ticket, sent = ticket_service.request_approval(db, actor, ticket_id, data)
+    return AprobacionResult(ticket=ticket_to_read(ticket), correo_enviado=sent)
+
+
+@router.post("/{ticket_id}/aprobar", response_model=TicketRead)
+def approve_ticket(
+    ticket_id: int,
+    db: Session = Depends(get_db),
+    actor: User = Depends(require_password_changed),
+) -> TicketRead:
+    ticket = ticket_service.approve_ticket(db, actor, ticket_id)
     return ticket_to_read(ticket)

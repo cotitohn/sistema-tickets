@@ -12,6 +12,8 @@ import type { EstadoTicket } from "../types/ticket";
 
 const estados: EstadoTicket[] = [
   "abierto",
+  "pendiente_aprobacion",
+  "aprobado",
   "en_progreso",
   "esperando_cliente",
   "cerrado",
@@ -19,6 +21,8 @@ const estados: EstadoTicket[] = [
 
 const tones = {
   abierto: "blue",
+  pendiente_aprobacion: "amber",
+  aprobado: "violet",
   en_progreso: "cyan",
   esperando_cliente: "amber",
   cerrado: "green",

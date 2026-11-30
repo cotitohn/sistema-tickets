@@ -76,6 +76,12 @@ class Ticket(Base):
         ForeignKey("users.id", ondelete="RESTRICT"),
         index=True,
     )
+    aprobador_id: Mapped[int | None] = mapped_column(
+        ForeignKey("users.id", ondelete="RESTRICT"),
+        index=True,
+    )
+    aprobacion_titulo: Mapped[str | None] = mapped_column(String(200))
+    aprobacion_descripcion: Mapped[str | None] = mapped_column(Text())
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         server_default=func.now(),
@@ -95,6 +101,7 @@ class Ticket(Base):
         back_populates="tickets_asignados",
         foreign_keys=[asignado_a],
     )
+    aprobador: Mapped[User | None] = relationship(foreign_keys=[aprobador_id])
     comentarios: Mapped[list["TicketComment"]] = relationship(back_populates="ticket")
     eventos: Mapped[list["TicketEvent"]] = relationship(back_populates="ticket")
 

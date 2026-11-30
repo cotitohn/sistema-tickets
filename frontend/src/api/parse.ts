@@ -1,5 +1,6 @@
 import type { CommentPage, CommentRead } from "../types/comment";
 import type {
+  AprobacionResult,
   EstadoTicket,
   PrioridadTicket,
   TicketPage,
@@ -17,6 +18,8 @@ import {
 
 const estados: readonly EstadoTicket[] = [
   "abierto",
+  "pendiente_aprobacion",
+  "aprobado",
   "en_progreso",
   "esperando_cliente",
   "cerrado",
@@ -75,8 +78,12 @@ export function parseTicket(value: unknown): TicketRead {
     categoria: readString(record, "categoria"),
     creado_por: readNumber(record, "creado_por"),
     asignado_a: readNullableNumber(record, "asignado_a"),
+    aprobador_id: readNullableNumber(record, "aprobador_id"),
+    aprobacion_titulo: readNullableString(record, "aprobacion_titulo"),
+    aprobacion_descripcion: readNullableString(record, "aprobacion_descripcion"),
     creador_nombre: readString(record, "creador_nombre"),
     asignado_nombre: readNullableString(record, "asignado_nombre"),
+    aprobador_nombre: readNullableString(record, "aprobador_nombre"),
     created_at: readString(record, "created_at"),
     updated_at: readString(record, "updated_at"),
     closed_at: readNullableString(record, "closed_at"),
@@ -94,6 +101,14 @@ export function parseTicketPage(value: unknown): TicketPage {
     total: readNumber(record, "total"),
     limit: readNumber(record, "limit"),
     offset: readNumber(record, "offset"),
+  };
+}
+
+export function parseAprobacion(value: unknown): AprobacionResult {
+  const record = readRecord(value);
+  return {
+    ticket: parseTicket(record.ticket),
+    correo_enviado: readBoolean(record, "correo_enviado"),
   };
 }
 

@@ -2,20 +2,27 @@ from datetime import UTC, datetime
 
 from sqlalchemy.orm import Session
 
+from app.core.config import get_settings
 from app.core.exceptions import AppError
 from app.models.domain import Ticket, TicketEvent, User
 from app.models.enums import EstadoTicket, PrioridadTicket, Rol
 from app.repositories import ticket as ticket_repository
 from app.repositories import user as user_repository
-from app.schemas.ticket import TicketCreate
+from app.schemas.ticket import AprobacionCreate, TicketCreate
+from app.services.mail import deliver
 
 NOT_FOUND = "Ticket no encontrado"
 USER_NOT_FOUND = "Usuario no encontrado"
 INVALID_TRANSITION = "Transición de estado no permitida"
 ASSIGNEE_INVALID = "Solo se puede asignar a un técnico activo"
+NOT_OPEN = "Solo se puede pedir aprobación de un ticket abierto"
+APPROVER_INACTIVE = "Solo se puede pedir aprobación a un usuario activo"
+NOT_PENDING = "Este ticket no está pendiente de aprobación"
 
 TRANSICIONES: dict[EstadoTicket, frozenset[EstadoTicket]] = {
     EstadoTicket.abierto: frozenset({EstadoTicket.en_progreso, EstadoTicket.cerrado}),
+    EstadoTicket.pendiente_aprobacion: frozenset(),
+    EstadoTicket.aprobado: frozenset({EstadoTicket.en_progreso, EstadoTicket.cerrado}),
     EstadoTicket.en_progreso: frozenset(
         {EstadoTicket.esperando_cliente, EstadoTicket.cerrado}
     ),
@@ -137,6 +144,67 @@ def assign_ticket(
         detalle=_detalle_asignacion(anterior, asignado_a),
     )
     return ticket_repository.save(db, ticket, event)
+
+
+def request_approval(
+    db: Session,
+    actor: User,
+    ticket_id: int,
+    data: AprobacionCreate,
+) -> tuple[Ticket, bool]:
+    ticket = ticket_repository.get_for_actor(db, ticket_id, creado_por=None)
+    if ticket is None:
+        raise AppError(404, NOT_FOUND)
+    if ticket.estado != EstadoTicket.abierto:
+        raise AppError(409, NOT_OPEN)
+    approver = user_repository.get_by_id(db, data.aprobador_id)
+    if approver is None:
+        raise AppError(404, USER_NOT_FOUND)
+    if not approver.activo:
+        raise AppError(409, APPROVER_INACTIVE)
+    ticket.estado = EstadoTicket.pendiente_aprobacion
+    ticket.aprobador_id = approver.id
+    ticket.aprobacion_titulo = data.titulo
+    ticket.aprobacion_descripcion = data.descripcion
+    event = TicketEvent(
+        ticket_id=ticket.id,
+        actor_id=actor.id,
+        tipo="solicitud_aprobacion",
+        detalle=str(approver.id),
+    )
+    saved = ticket_repository.save(db, ticket, event)
+    recipients = [approver.email]
+    if saved.creador.email != approver.email:
+        recipients.append(saved.creador.email)
+    sent = deliver(
+        recipients,
+        data.titulo,
+        _cuerpo_aprobacion(saved.id, data.descripcion),
+    )
+    return saved, sent
+
+
+def approve_ticket(db: Session, actor: User, ticket_id: int) -> Ticket:
+    ticket = get_ticket(db, actor, ticket_id)
+    if ticket.estado != EstadoTicket.pendiente_aprobacion:
+        raise AppError(409, NOT_PENDING)
+    if actor.id != ticket.aprobador_id:
+        raise AppError(403, "No autorizado")
+    ticket.estado = EstadoTicket.aprobado
+    event = TicketEvent(
+        ticket_id=ticket.id,
+        actor_id=actor.id,
+        tipo="aprobado",
+        detalle=None,
+    )
+    return ticket_repository.save(db, ticket, event)
+
+
+def _cuerpo_aprobacion(ticket_id: int, descripcion: str) -> str:
+    base = get_settings().public_base_url.rstrip("/")
+    if not base:
+        return descripcion
+    return f"{descripcion}\n\n{base}/tickets/{ticket_id}"
 
 
 def _detalle_asignacion(anterior: int | None, nuevo: int | None) -> str:

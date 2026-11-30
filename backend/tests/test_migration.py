@@ -28,7 +28,7 @@ def _public_tables(conn: Connection) -> set[str]:
 
 def test_una_sola_cabeza() -> None:
     heads = ScriptDirectory.from_config(_config()).get_heads()
-    assert heads == ["c4e8a1b92d07"]
+    assert heads == ["b7c1e0a94f22"]
 
 
 def test_sql_offline_crea_y_borra_el_dominio() -> None:
@@ -129,6 +129,8 @@ def test_upgrade_coincide_con_los_modelos_y_downgrade_limpia(
             ("estado_ticket", "en_progreso"),
             ("estado_ticket", "esperando_cliente"),
             ("estado_ticket", "cerrado"),
+            ("estado_ticket", "pendiente_aprobacion"),
+            ("estado_ticket", "aprobado"),
             ("prioridad_ticket", "baja"),
             ("prioridad_ticket", "media"),
             ("prioridad_ticket", "alta"),

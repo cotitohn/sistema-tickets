@@ -54,8 +54,10 @@ Agrega `JWT_SECRET` al `.env` (está en `.env.example`) antes del próximo arran
 Con sesión y la contraseña ya cambiada:
 
 - `POST /api/v1/tickets` crea un ticket en estado `abierto`.
-- `GET /api/v1/tickets` y `GET /api/v1/tickets/{id}`: un cliente solo ve los suyos; un ticket ajeno responde 404.
+- `GET /api/v1/tickets` y `GET /api/v1/tickets/{id}`: un cliente ve los que creó y aquellos en los que es quien aprueba. Un ticket ajeno responde 404.
 - `PATCH /api/v1/tickets/{id}` con `{"estado": "..."}` lo usa solo un técnico.
+- `POST /api/v1/tickets/{id}/aprobacion` lo usa un técnico con el ticket abierto. Elige un usuario activo, un título y una descripción. El ticket pasa a `pendiente_aprobacion` y se intenta avisar por correo a esa persona y a quien lo abrió. Sin `SMTP_HOST` la solicitud queda en el panel.
+- `POST /api/v1/tickets/{id}/aprobar` lo usa solo la persona elegida. El ticket pasa a `aprobado` y, desde ahí, el técnico puede ponerlo en progreso. Esa persona ve el ticket aunque no lo haya creado.
 - `GET` y `POST /api/v1/tickets/{id}/comments` agregan comentarios. Un cliente solo entra a los de sus tickets.
 - `PATCH /api/v1/tickets/{id}/asignacion` con `{"asignado_a": id}` o `null` lo usa solo un técnico. El destino tiene que ser un técnico activo.
 - El listado también acepta `estado`, `prioridad`, `asignado_a`, `sin_asignar` y `q`.
@@ -66,7 +68,7 @@ La migración se aplica sola al arrancar el backend (`alembic upgrade head`). El
 
 ## Publicar el servidor
 
-En el servidor propio, con Docker y los puertos 80 y 443 abiertos hacia fuera:
+En el servidor propio, con Docker y los puertos 80 y 443 abiertos hacia fuera. PostgreSQL queda en `127.0.0.1:5432` de ese servidor; no abras el 5432 en el firewall. Desde otro equipo, TablePlus entra por túnel SSH a ese `localhost`.
 
 1. Copia `.env.example` a `.env`.
 2. Pon una contraseña real en `POSTGRES_PASSWORD` y la misma en `DATABASE_URL`.

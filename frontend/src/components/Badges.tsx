@@ -3,6 +3,8 @@ import type { EstadoTicket, PrioridadTicket } from "../types/ticket";
 
 const estadoClass: Record<EstadoTicket, string> = {
   abierto: "bg-emerald-400/20 text-emerald-100",
+  pendiente_aprobacion: "bg-amber-300/20 text-amber-100",
+  aprobado: "bg-violet-300/20 text-violet-100",
   en_progreso: "bg-sky-400/20 text-sky-100",
   esperando_cliente: "bg-amber-300/20 text-amber-100",
   cerrado: "bg-slate-300/15 text-slate-100",

@@ -55,6 +55,8 @@ export const texts = {
   },
   stats: {
     abierto: "Tickets abiertos",
+    pendiente_aprobacion: "Por aprobar",
+    aprobado: "Aprobados",
     en_progreso: "En progreso",
     esperando_cliente: "Esperando cliente",
     cerrado: "Cerrados",
@@ -131,9 +133,31 @@ export const texts = {
   },
   estado: {
     abierto: "Abierto",
+    pendiente_aprobacion: "Pendiente de aprobación",
+    aprobado: "Aprobado",
     en_progreso: "En progreso",
     esperando_cliente: "Esperando cliente",
     cerrado: "Cerrado",
+  },
+  approval: {
+    heading: "Pedir aprobación",
+    recipient: "Correo de quien aprueba",
+    subject: "Título",
+    message: "Descripción",
+    title: (id: number) => `El ticket #${id} necesita aprobación`,
+    body: (id: number) =>
+      `El ticket #${id} necesita aprobación. Puede ver más detalles del ticket en el apartado Detalle del ticket.`,
+    send: "Enviar solicitud",
+    pending: "Enviando…",
+    approve: "Aprobar ticket",
+    approving: "Aprobando…",
+    pick: "Elige a quién se le pide la aprobación.",
+    search: "Escribe un nombre o correo",
+    noMatch: "Ningún usuario coincide",
+    mailOk: "Se avisó por correo a quien aprueba y a quien abrió el ticket.",
+    mailMissing:
+      "La solicitud quedó registrada, pero no se pudo enviar el correo. Configura el servidor SMTP.",
+    asked: "Se pidió aprobación a",
   },
   prioridad: {
     baja: "Baja",

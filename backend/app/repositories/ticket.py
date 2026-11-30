@@ -1,4 +1,4 @@
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session, joinedload
 
 from app.models.domain import Ticket, TicketEvent
@@ -14,10 +14,16 @@ def get_for_actor(
     statement = (
         select(Ticket)
         .where(Ticket.id == ticket_id)
-        .options(joinedload(Ticket.creador), joinedload(Ticket.asignado))
+        .options(
+            joinedload(Ticket.creador),
+            joinedload(Ticket.asignado),
+            joinedload(Ticket.aprobador),
+        )
     )
     if creado_por is not None:
-        statement = statement.where(Ticket.creado_por == creado_por)
+        statement = statement.where(
+            or_(Ticket.creado_por == creado_por, Ticket.aprobador_id == creado_por)
+        )
     return db.scalar(statement)
 
 
@@ -52,7 +58,9 @@ def list_tickets(
 ) -> tuple[list[Ticket], int]:
     filters = []
     if creado_por is not None:
-        filters.append(Ticket.creado_por == creado_por)
+        filters.append(
+            or_(Ticket.creado_por == creado_por, Ticket.aprobador_id == creado_por)
+        )
     if estado is not None:
         filters.append(Ticket.estado == estado)
     if prioridad is not None:
@@ -66,7 +74,11 @@ def list_tickets(
     total_query = select(func.count()).select_from(Ticket)
     rows_query = (
         select(Ticket)
-        .options(joinedload(Ticket.creador), joinedload(Ticket.asignado))
+        .options(
+            joinedload(Ticket.creador),
+            joinedload(Ticket.asignado),
+            joinedload(Ticket.aprobador),
+        )
         .order_by(Ticket.created_at.desc(), Ticket.id.desc())
     )
     if filters:

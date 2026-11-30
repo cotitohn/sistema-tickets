@@ -1,26 +1,34 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { Link, useParams } from "react-router";
 
 import { createComment, fetchComments } from "../api/comments";
 import { ApiError } from "../api/http";
-import { fetchTicket, updateAsignacion, updateEstado } from "../api/tickets";
+import {
+  approveTicket,
+  fetchTicket,
+  requestApproval,
+  updateAsignacion,
+  updateEstado,
+} from "../api/tickets";
 import { fetchUsers } from "../api/users";
 import { EstadoBadge, PrioridadBadge } from "../components/Badges";
 import { Button } from "../components/Button";
-import { Field, SelectInput, TextArea } from "../components/Field";
+import { Field, SelectInput, TextArea, TextInput } from "../components/Field";
 import { tiempoRelativo } from "../content/time";
 import { texts } from "../content/texts";
 import { useSession } from "../features/auth/useSession";
 import { validateComment } from "../features/forms";
 import type { EstadoTicket } from "../types/ticket";
 
-const estados: EstadoTicket[] = [
-  "abierto",
-  "en_progreso",
-  "esperando_cliente",
-  "cerrado",
-];
+const siguientes: Record<EstadoTicket, readonly EstadoTicket[]> = {
+  abierto: ["en_progreso", "cerrado"],
+  pendiente_aprobacion: [],
+  aprobado: ["en_progreso", "cerrado"],
+  en_progreso: ["esperando_cliente", "cerrado"],
+  esperando_cliente: ["en_progreso", "cerrado"],
+  cerrado: [],
+};
 
 export function TicketDetailPage() {
   const params = useParams();
@@ -51,8 +59,21 @@ export function TicketDetailPage() {
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState("");
   const [pending, setPending] = useState<
-    "estado" | "asignacion" | "comentario" | null
+    "estado" | "asignacion" | "comentario" | "aprobacion" | "aprobar" | null
   >(null);
+  const [tituloAprobacion, setTituloAprobacion] = useState("");
+  const [textoAprobacion, setTextoAprobacion] = useState("");
+  const [aprobadorId, setAprobadorId] = useState("");
+  const [avisoAprobacion, setAvisoAprobacion] = useState("");
+
+  const ticketCargado = ticket.data?.id;
+  useEffect(() => {
+    if (ticketCargado === undefined) {
+      return;
+    }
+    setTituloAprobacion(texts.approval.title(ticketCargado));
+    setTextoAprobacion(texts.approval.body(ticketCargado));
+  }, [ticketCargado]);
 
   if (
     !validId ||
@@ -85,6 +106,14 @@ export function TicketDetailPage() {
   const tecnicos = (users.data?.items ?? []).filter(
     (user) => user.rol === "tecnico" && user.activo,
   );
+  const personas = (users.data?.items ?? []).filter((user) => user.activo);
+  const opcionesEstado = [
+    current.estado,
+    ...siguientes[current.estado].filter((item) => item !== current.estado),
+  ];
+  const puedeAprobar =
+    current.estado === "pendiente_aprobacion" &&
+    session.data?.id === current.aprobador_id;
 
   async function saveEstado(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -94,6 +123,51 @@ export function TicketDetailPage() {
     await run("estado", async () => {
       await updateEstado(ticketId, { estado: selectedEstado });
     });
+  }
+
+  async function sendAprobacion(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!aprobadorId) {
+      setErrors({ aprobador: texts.approval.pick });
+      return;
+    }
+    setAvisoAprobacion("");
+    setPending("aprobacion");
+    setFormError("");
+    try {
+      const result = await requestApproval(ticketId, {
+        aprobador_id: Number(aprobadorId),
+        titulo: tituloAprobacion.trim(),
+        descripcion: textoAprobacion.trim(),
+      });
+      setAvisoAprobacion(
+        result.correo_enviado
+          ? texts.approval.mailOk
+          : texts.approval.mailMissing,
+      );
+      await queryClient.invalidateQueries({ queryKey: ["tickets"] });
+    } catch (caught) {
+      setFormError(
+        caught instanceof ApiError ? caught.message : texts.errors.generic,
+      );
+    } finally {
+      setPending(null);
+    }
+  }
+
+  async function confirmAprobacion() {
+    setPending("aprobar");
+    setFormError("");
+    try {
+      await approveTicket(ticketId);
+      await queryClient.invalidateQueries({ queryKey: ["tickets"] });
+    } catch (caught) {
+      setFormError(
+        caught instanceof ApiError ? caught.message : texts.errors.generic,
+      );
+    } finally {
+      setPending(null);
+    }
   }
 
   async function saveAsignacion(event: FormEvent<HTMLFormElement>) {
@@ -194,7 +268,7 @@ export function TicketDetailPage() {
                     setEstado(event.target.value as EstadoTicket)
                   }
                 >
-                  {estados.map((item) => (
+                  {opcionesEstado.map((item) => (
                     <option key={item} value={item}>
                       {texts.estado[item]}
                     </option>
@@ -227,6 +301,87 @@ export function TicketDetailPage() {
                 {texts.detail.saveAssign}
               </Button>
             </form>
+            {current.estado === "abierto" ? (
+              <form
+                className="mt-5 flex flex-col gap-3 border-t border-white/10 pt-5"
+                onSubmit={(event) => void sendAprobacion(event)}
+              >
+                <h3 className="text-lg font-semibold">
+                  {texts.approval.heading}
+                </h3>
+                <Field
+                  id="aprobador"
+                  label={texts.approval.recipient}
+                  error={errors.aprobador}
+                >
+                  <SelectInput
+                    id="aprobador"
+                    searchable
+                    placeholder={texts.approval.search}
+                    emptyText={texts.approval.noMatch}
+                    value={aprobadorId}
+                    error={errors.aprobador}
+                    onChange={(event) => setAprobadorId(event.target.value)}
+                  >
+                    <option value="">{texts.approval.pick}</option>
+                    {personas.map((user) => (
+                      <option key={user.id} value={user.id}>
+                        {`${user.nombre} · ${user.email}`}
+                      </option>
+                    ))}
+                  </SelectInput>
+                </Field>
+                <Field id="titulo-aprobacion" label={texts.approval.subject}>
+                  <TextInput
+                    id="titulo-aprobacion"
+                    value={tituloAprobacion}
+                    maxLength={200}
+                    onChange={(event) =>
+                      setTituloAprobacion(event.target.value)
+                    }
+                  />
+                </Field>
+                <Field id="texto-aprobacion" label={texts.approval.message}>
+                  <TextArea
+                    id="texto-aprobacion"
+                    value={textoAprobacion}
+                    maxLength={4000}
+                    onChange={(event) => setTextoAprobacion(event.target.value)}
+                  />
+                </Field>
+                {avisoAprobacion ? (
+                  <p className="text-sm text-cyan-50/80">{avisoAprobacion}</p>
+                ) : null}
+                <Button type="submit" disabled={pending !== null}>
+                  {pending === "aprobacion"
+                    ? texts.approval.pending
+                    : texts.approval.send}
+                </Button>
+              </form>
+            ) : null}
+          </section>
+        ) : null}
+        {current.aprobacion_titulo ? (
+          <section className="panel p-5">
+            <h3 className="text-lg font-semibold">{texts.approval.heading}</h3>
+            <p className="mt-2 text-sm text-cyan-50/80">
+              {texts.approval.asked} {current.aprobador_nombre}
+            </p>
+            <p className="mt-3 font-medium">{current.aprobacion_titulo}</p>
+            <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-cyan-50/90">
+              {current.aprobacion_descripcion}
+            </p>
+            {puedeAprobar ? (
+              <Button
+                className="mt-4"
+                disabled={pending !== null}
+                onClick={() => void confirmAprobacion()}
+              >
+                {pending === "aprobar"
+                  ? texts.approval.approving
+                  : texts.approval.approve}
+              </Button>
+            ) : null}
           </section>
         ) : null}
         <section className="panel p-5">
@@ -287,5 +442,5 @@ export function TicketDetailPage() {
 }
 
 function isEstado(value: string): value is EstadoTicket {
-  return estados.some((estado) => estado === value);
+  return Object.prototype.hasOwnProperty.call(siguientes, value);
 }

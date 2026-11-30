@@ -57,6 +57,8 @@ def test_enums_del_dominio() -> None:
     assert [item.value for item in Rol] == ["tecnico", "cliente"]
     assert [item.value for item in EstadoTicket] == [
         "abierto",
+        "pendiente_aprobacion",
+        "aprobado",
         "en_progreso",
         "esperando_cliente",
         "cerrado",
@@ -70,6 +72,8 @@ def test_enums_del_dominio() -> None:
     assert list(User.__table__.c.rol.type.enums) == ["tecnico", "cliente"]
     assert list(Ticket.__table__.c.estado.type.enums) == [
         "abierto",
+        "pendiente_aprobacion",
+        "aprobado",
         "en_progreso",
         "esperando_cliente",
         "cerrado",
@@ -104,6 +108,7 @@ def test_tickets_indices_y_claves() -> None:
         "ix_tickets_creado_por",
         "ix_tickets_estado",
         "ix_tickets_asignado_a",
+        "ix_tickets_aprobador_id",
     }
 
     creado_por = next(iter(tickets.c.creado_por.foreign_keys))
