@@ -38,6 +38,17 @@ class TicketUpdate(BaseModel):
     estado: EstadoTicket
 
 
+class TicketAsignacion(BaseModel):
+    asignado_a: int | None
+
+    @field_validator("asignado_a")
+    @classmethod
+    def tecnico_valido(cls, value: int | None) -> int | None:
+        if value is not None and value < 1:
+            raise ValueError("El técnico no es válido")
+        return value
+
+
 class TicketRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 

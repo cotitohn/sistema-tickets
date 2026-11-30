@@ -6,10 +6,13 @@ from app.core.exceptions import AppError
 from app.models.domain import Ticket, TicketEvent, User
 from app.models.enums import EstadoTicket, Rol
 from app.repositories import ticket as ticket_repository
+from app.repositories import user as user_repository
 from app.schemas.ticket import TicketCreate
 
 NOT_FOUND = "Ticket no encontrado"
+USER_NOT_FOUND = "Usuario no encontrado"
 INVALID_TRANSITION = "Transición de estado no permitida"
+ASSIGNEE_INVALID = "Solo se puede asignar a un técnico activo"
 
 TRANSICIONES: dict[EstadoTicket, frozenset[EstadoTicket]] = {
     EstadoTicket.abierto: frozenset({EstadoTicket.en_progreso, EstadoTicket.cerrado}),
@@ -94,3 +97,38 @@ def change_estado(
         detalle=f"{anterior.value} → {estado.value}",
     )
     return ticket_repository.save(db, ticket, event)
+
+
+def assign_ticket(
+    db: Session,
+    actor: User,
+    ticket_id: int,
+    asignado_a: int | None,
+) -> Ticket:
+    ticket = ticket_repository.get_for_actor(db, ticket_id, creado_por=None)
+    if ticket is None:
+        raise AppError(404, NOT_FOUND)
+    if asignado_a is not None:
+        assignee = user_repository.get_by_id(db, asignado_a)
+        if assignee is None:
+            raise AppError(404, USER_NOT_FOUND)
+        if assignee.rol != Rol.tecnico or not assignee.activo:
+            raise AppError(409, ASSIGNEE_INVALID)
+    if ticket.asignado_a == asignado_a:
+        return ticket
+    anterior = ticket.asignado_a
+    ticket.asignado_a = asignado_a
+    event = TicketEvent(
+        ticket_id=ticket.id,
+        actor_id=actor.id,
+        tipo="asignacion",
+        detalle=_detalle_asignacion(anterior, asignado_a),
+    )
+    return ticket_repository.save(db, ticket, event)
+
+
+def _detalle_asignacion(anterior: int | None, nuevo: int | None) -> str:
+    destino = "sin asignar" if nuevo is None else str(nuevo)
+    if anterior is None:
+        return destino
+    return f"{anterior} → {destino}"

@@ -1,6 +1,6 @@
 # Sistema de tickets IT
 
-Monolito modular para soporte interno. Hay estructura, modelos, autenticación con roles y la API de tickets. Todavía no hay pantallas de tickets ni comentarios.
+Monolito modular para soporte interno. Hay estructura, modelos, autenticación con roles y la API de tickets, comentarios y asignación. Todavía no hay pantallas.
 
 Las reglas del proyecto están en [AGENTS.md](AGENTS.md).
 
@@ -56,9 +56,11 @@ Con sesión y la contraseña ya cambiada:
 - `POST /api/v1/tickets` crea un ticket en estado `abierto`.
 - `GET /api/v1/tickets` y `GET /api/v1/tickets/{id}`: un cliente solo ve los suyos; un ticket ajeno responde 404.
 - `PATCH /api/v1/tickets/{id}` con `{"estado": "..."}` lo usa solo un técnico.
+- `GET` y `POST /api/v1/tickets/{id}/comments` agregan comentarios. Un cliente solo entra a los de sus tickets.
+- `PATCH /api/v1/tickets/{id}/asignacion` con `{"asignado_a": id}` o `null` lo usa solo un técnico. El destino tiene que ser un técnico activo.
 
 ## Siguiente fase
 
-Comentarios y asignación. No se avanza sin confirmación.
+Frontend. No se avanza sin confirmación.
 
 La migración se aplica sola al arrancar el backend (`alembic upgrade head`). El `pytest` de arriba omite los permisos de autenticación si `DATABASE_URL` no apunta a una base llamada `tickets_test`.

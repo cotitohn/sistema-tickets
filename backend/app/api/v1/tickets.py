@@ -4,7 +4,13 @@ from sqlalchemy.orm import Session
 from app.core.dependencies import require_password_changed, require_tecnico
 from app.db.session import get_db
 from app.models.domain import User
-from app.schemas.ticket import TicketCreate, TicketPage, TicketRead, TicketUpdate
+from app.schemas.ticket import (
+    TicketAsignacion,
+    TicketCreate,
+    TicketPage,
+    TicketRead,
+    TicketUpdate,
+)
 from app.services import ticket as ticket_service
 
 router = APIRouter(prefix="/tickets", tags=["tickets"])
@@ -54,4 +60,15 @@ def change_estado(
     actor: User = Depends(require_tecnico),
 ) -> TicketRead:
     ticket = ticket_service.change_estado(db, actor, ticket_id, data.estado)
+    return TicketRead.model_validate(ticket)
+
+
+@router.patch("/{ticket_id}/asignacion", response_model=TicketRead)
+def assign_ticket(
+    ticket_id: int,
+    data: TicketAsignacion,
+    db: Session = Depends(get_db),
+    actor: User = Depends(require_tecnico),
+) -> TicketRead:
+    ticket = ticket_service.assign_ticket(db, actor, ticket_id, data.asignado_a)
     return TicketRead.model_validate(ticket)

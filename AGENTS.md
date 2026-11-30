@@ -109,7 +109,9 @@ Reglas obligatorias:
 
 Estados: `abierto → en_progreso → esperando_cliente → cerrado`. El valor inicial es `abierto`. Las transiciones se validan en el `service`, no en el router. Solo técnicos las ejecutan.
 
-Transiciones de la fase de tickets: desde `abierto` se puede pasar a `en_progreso` o `cerrado`; desde `en_progreso`, a `esperando_cliente` o `cerrado`; desde `esperando_cliente`, a `en_progreso` o `cerrado`. `cerrado` no cambia. Al cerrar se guarda `closed_at`. Cada alta deja un evento `creado` y cada cambio de estado un evento `cambio_estado`; todavía no hay endpoint para leer ese historial. `descripcion` admite como máximo 8000 caracteres. Comentarios y asignación quedan fuera de esta fase: `asignado_a` se crea en nulo.
+Transiciones de la fase de tickets: desde `abierto` se puede pasar a `en_progreso` o `cerrado`; desde `en_progreso`, a `esperando_cliente` o `cerrado`; desde `esperando_cliente`, a `en_progreso` o `cerrado`. `cerrado` no cambia. Al cerrar se guarda `closed_at`. Cada alta deja un evento `creado` y cada cambio de estado un evento `cambio_estado`; todavía no hay endpoint para leer ese historial. `descripcion` admite como máximo 8000 caracteres.
+
+Comentarios: `GET` y `POST /api/v1/tickets/{id}/comments`. Un cliente solo accede a los de sus tickets; un ticket ajeno responde 404. `mensaje` admite como máximo 4000 caracteres. Se puede comentar aunque el ticket esté cerrado. El comentario no se copia al historial. Asignación: `PATCH /api/v1/tickets/{id}/asignacion` con `asignado_a` de un técnico activo, o `null` para quitarla. Solo un técnico asigna. Un cliente o un técnico inactivo responden 409; un usuario que no existe, 404. Cada cambio real de asignación deja un evento `asignacion`.
 
 Prioridades: `baja`, `media`, `alta`, `urgente`.
 

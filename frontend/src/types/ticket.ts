@@ -17,6 +17,10 @@ export interface TicketUpdate {
   estado: EstadoTicket;
 }
 
+export interface TicketAsignacion {
+  asignado_a: number | null;
+}
+
 export interface TicketRead {
   id: number;
   titulo: string;
