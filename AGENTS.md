@@ -166,6 +166,7 @@ Todo cambio de esquema se hace **con migración Alembic**. Nunca uses `Base.meta
 - Secretos solo en `.env` (fuera de git); mantén `.env.example` actualizado.
 - Backups: `pg_dump` diario por cron, retención 7–14 días, copia fuera del servidor. Documenta el procedimiento de restauración.
 - Contenedores con usuario no root cuando sea posible.
+- Decisión de la fase 7: `backups/backup.sh` hace `pg_dump` en formato custom. Lo llama el cron del host, sin otro servicio. Se conservan 14 días (`BACKUP_RETENTION_DAYS`, solo de 7 a 14) en `backups/`. `BACKUP_OFFSITE_DIR` es la copia en otro disco o un montaje remoto; si falta, el script avisa. `backups/restore.sh` sustituye la base y exige `RESTORE_CONFIRM=si`. Backend, PostgreSQL y Caddy ya arrancan sin ser root; el contenedor del frontend solo construye la web y termina.
 
 ## 11. Tests (obligatorios)
 
@@ -182,7 +183,7 @@ Usa una base de datos de test aislada, nunca la de desarrollo ni producción.
 
 ## 12. Cómo debes trabajar conmigo
 
-1. **Una fase a la vez.** Orden: (1) estructura + Docker + BD, (2) modelos + migraciones, (3) auth y roles, (4) tickets, (5) comentarios y asignación, (6) frontend, (7) despliegue y backups. No avances a la siguiente sin que yo lo confirme.
+1. **Una fase a la vez.** Orden cumplido: (1) estructura + Docker + BD, (2) modelos + migraciones, (3) auth y roles, (4) tickets, (5) comentarios y asignación, (6) frontend, (7) despliegue y backups. No empieces trabajo nuevo sin que yo lo confirme.
 2. Antes de un cambio grande, explica brevemente el plan y los archivos que tocarás.
 3. No cambies archivos que no tengan relación con la tarea. No refactorices "de paso".
 4. No añadas dependencias nuevas sin justificarlas y sin mi aprobación.

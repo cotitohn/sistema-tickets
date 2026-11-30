@@ -1,1 +1,2 @@
 * text=auto eol=lf
+backups/*.sh text eol=lf

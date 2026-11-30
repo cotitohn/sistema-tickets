@@ -1,6 +1,6 @@
 # Sistema de tickets IT
 
-Monolito modular para soporte interno. Hay estructura, modelos, autenticación con roles, la API de tickets y la pantalla de soporte.
+Monolito modular para soporte interno. Hay estructura, modelos, autenticación con roles, la API de tickets, la pantalla de soporte y el procedimiento de copias.
 
 Las reglas del proyecto están en [AGENTS.md](AGENTS.md).
 
@@ -62,8 +62,46 @@ Con sesión y la contraseña ya cambiada:
 
 La interfaz está en http://localhost. El primer técnico entra con la cuenta creada por el comando de arriba.
 
-## Siguiente fase
-
-Despliegue y backups. No se avanza sin confirmación.
-
 La migración se aplica sola al arrancar el backend (`alembic upgrade head`). El `pytest` de arriba omite los permisos de autenticación si `DATABASE_URL` no apunta a una base llamada `tickets_test`.
+
+## Publicar el servidor
+
+En el servidor propio, con Docker y los puertos 80 y 443 abiertos hacia fuera:
+
+1. Copia `.env.example` a `.env`.
+2. Pon una contraseña real en `POSTGRES_PASSWORD` y la misma en `DATABASE_URL`.
+3. Genera `JWT_SECRET` con al menos 32 caracteres.
+4. Cambia `SITE_ADDRESS` al dominio, sin `http://` (por ejemplo `tickets.ejemplo.com`), para que Caddy pida el certificado.
+5. Pon `COOKIE_SECURE=true` y deja `APP_ENV=production` para ocultar `/docs`.
+6. Arranca: `docker compose up -d --build`.
+7. Crea el primer técnico con el comando de arriba.
+8. Programa la copia diaria como se indica abajo.
+
+Para actualizar el código ya publicado:
+
+```sh
+git pull
+docker compose up -d --build
+```
+
+## Copias y restauración
+
+Cada noche el cron del servidor ejecuta `backups/backup.sh`. El script hace `pg_dump` en formato custom, guarda `backups/tickets-FECHA.dump` y borra las copias de más de 14 días (`BACKUP_RETENTION_DAYS`, entre 7 y 14). Esas variables pueden vivir en `.env`.
+
+La carpeta `backups/` está en el mismo disco que el sistema. Para que un fallo de ese disco no se lleve también las copias, `BACKUP_OFFSITE_DIR` tiene que ser otro disco o un montaje remoto. Sin esa variable el script avisa y deja la copia solo en el servidor.
+
+Ejemplo de cron, todos los días a las 02:15:
+
+```cron
+15 2 * * * cd /opt/sistema-tickets && sh backups/backup.sh >> /var/log/tickets-backup.log 2>&1
+```
+
+El usuario de esa línea tiene que poder usar Docker. Los archivos `*.dump` no se commitean.
+
+Para volver a una copia, con el stack en marcha, esto detiene el sitio, sustituye la base y lo levanta otra vez:
+
+```sh
+RESTORE_CONFIRM=si sh backups/restore.sh backups/tickets-20261130T021500Z.dump
+```
+
+Sin `RESTORE_CONFIRM=si` no toca nada. Si la restauración falla dentro de su transacción, la base queda como estaba y el script vuelve a levantar backend y Caddy.
