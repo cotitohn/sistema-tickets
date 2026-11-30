@@ -1,0 +1,12 @@
+# Netlify builds only the React + Vite frontend (frontend/).
+# The FastAPI backend and PostgreSQL run via Docker on the project's own server.
+[build]
+  base = "frontend"
+  # No package-lock.json in the repo, so install explicitly (including devDependencies:
+  # tsc and vite live there) before building.
+  command = "npm install --include=dev && npm run build"
+  publish = "dist"
+
+[build.environment]
+  # Same Node version as frontend/Dockerfile (node:24.11.1-alpine).
+  NODE_VERSION = "24.11.1"
